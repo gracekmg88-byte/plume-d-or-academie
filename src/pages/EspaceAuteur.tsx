@@ -189,7 +189,7 @@ export default function EspaceAuteur() {
               <Card>
                 <CardHeader>
                   <CardTitle className="font-serif text-xl flex items-center gap-2"><UserRound className="h-5 w-5" /> Mon profil d'auteur</CardTitle>
-                  <CardDescription className="flex items-center gap-2">Statut : <Badge className={cn("border-0", st.className)}>{st.label}</Badge></CardDescription>
+                  <div className="flex items-center gap-2 text-sm text-muted-foreground">Statut : <Badge className={cn("border-0", st.className)}>{st.label}</Badge></div>
                 </CardHeader>
                 <CardContent><AuthorProfileForm profile={profile} submitLabel="Enregistrer" /></CardContent>
               </Card>

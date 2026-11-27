@@ -74,7 +74,7 @@ export default function AdminAuthorProgram() {
       </header>
       <div className="container py-6 sm:py-8">
         <Tabs value={tab} onValueChange={(t) => setParams(t === "ouvrages" ? {} : { onglet: t }, { replace: true })}>
-          <TabsList className="grid w-full grid-cols-4 sm:grid-cols-7 sm:w-auto sm:inline-grid mb-6 h-auto">
+          <TabsList className="mb-6 flex h-auto w-full justify-start overflow-x-auto sm:w-auto sm:inline-flex [&>button]:shrink-0">
             <TabsTrigger value="ouvrages" className="gap-1.5"><BookOpen className="h-4 w-4 hidden sm:block" />Ouvrages</TabsTrigger>
             <TabsTrigger value="auteurs" className="gap-1.5"><Users className="h-4 w-4 hidden sm:block" />Auteurs</TabsTrigger>
             <TabsTrigger value="lectures" className="gap-1.5"><Activity className="h-4 w-4 hidden sm:block" />Lectures</TabsTrigger>
@@ -205,9 +205,9 @@ function SubmissionReviewDialog({ sub, onClose }: { sub: AdminSubmissionRow; onC
       <DialogContent className="max-w-3xl max-h-[92dvh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="font-serif text-xl pr-6 break-words">{sub.title}</DialogTitle>
-          <DialogDescription className="flex flex-wrap items-center gap-2">
+          <DialogDescription asChild><div className="flex flex-wrap items-center gap-2">
             <span className="font-mono">{sub.reference}</span> · version {sub.version} <StatusBadge status={status} />
-          </DialogDescription>
+          </div></DialogDescription>
         </DialogHeader>
 
         {own && (
@@ -346,7 +346,7 @@ function AuthorsTab() {
           <DialogContent className="max-w-2xl max-h-[92dvh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle className="font-serif text-xl">{selected.pen_name}</DialogTitle>
-              <DialogDescription><Badge className={cn("border-0", AUTHOR_STATUS[selected.status]?.className)}>{AUTHOR_STATUS[selected.status]?.label}</Badge></DialogDescription>
+              <DialogDescription asChild><div><Badge className={cn("border-0", AUTHOR_STATUS[selected.status]?.className)}>{AUTHOR_STATUS[selected.status]?.label}</Badge></div></DialogDescription>
             </DialogHeader>
             <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 text-sm">
               <dt className="text-muted-foreground">Nom complet</dt><dd>{selected.legal_name ?? "—"}</dd>
@@ -787,7 +787,7 @@ function WithdrawalDialog({ w, onClose }: { w: AdminWithdrawalRow; onClose: () =
       <DialogContent className="max-w-xl max-h-[92dvh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="font-serif text-xl">Retrait de {formatUSD(w.amount)}</DialogTitle>
-          <DialogDescription className="flex flex-wrap items-center gap-2"><span className="font-mono">{w.reference}</span><Badge className={cn("border-0", st.className)}>{st.label}</Badge></DialogDescription>
+          <DialogDescription asChild><div className="flex flex-wrap items-center gap-2"><span className="font-mono">{w.reference}</span><Badge className={cn("border-0", st.className)}>{st.label}</Badge></div></DialogDescription>
         </DialogHeader>
         <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 text-sm">
           <dt className="text-muted-foreground">Auteur</dt><dd>{w.pen_name}{w.legal_name && ` (${w.legal_name})`}</dd>
@@ -945,10 +945,11 @@ function ContractTab() {
 /* =============================================================================== Réglages */
 
 function SettingsTab() {
-  const { data = [], isLoading } = useAdminAuthorSettings();
+  const { data: rawSettings, isLoading } = useAdminAuthorSettings();
+  const data = useMemo(() => rawSettings ?? [], [rawSettings]);
   const save = useAdminSaveAuthorSetting();
   const [values, setValues] = useState<Record<string, string>>({});
-  useEffect(() => { setValues(Object.fromEntries(data.map((s) => [s.key, s.value]))); }, [data]);
+  useEffect(() => { if (rawSettings) setValues(Object.fromEntries(rawSettings.map((s) => [s.key, s.value]))); }, [rawSettings]);
 
   const commit = async (key: string, value: string) => {
     try { await save.mutateAsync({ key, value }); toast.success("Réglage enregistré"); }

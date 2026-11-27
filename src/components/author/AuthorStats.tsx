@@ -54,12 +54,13 @@ function MonthlyChart({ data }: { data: MonthPoint[] }) {
       ) : (
         <div className="h-56 w-full">
           <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={points} margin={{ top: 8, right: 4, left: -16, bottom: 0 }}>
+            <BarChart data={points} margin={{ top: 8, right: 4, left: 0, bottom: 0 }}>
               <CartesianGrid vertical={false} stroke="hsl(var(--border))" strokeOpacity={0.6} />
               <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} interval="preserveStartEnd" minTickGap={8} />
-              <YAxis allowDecimals={false} tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} width={44} />
+              <YAxis allowDecimals={false} tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} width={52}
+                tickFormatter={(v: number) => v.toLocaleString("fr-FR").replace(/\s/g, " ")} />
               <Tooltip content={<MonthTooltip />} cursor={{ fill: "hsl(var(--muted))", opacity: 0.5 }} />
-              <Bar dataKey="pages" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} maxBarSize={26} />
+              <Bar dataKey="pages" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} maxBarSize={26} isAnimationActive={false} />
             </BarChart>
           </ResponsiveContainer>
         </div>
