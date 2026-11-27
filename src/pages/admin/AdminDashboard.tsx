@@ -7,7 +7,7 @@ import {
   Feather, LogOut, Plus, Book, FileText, GraduationCap, Newspaper, 
   Eye, LayoutDashboard, Settings, Trash2, Edit, ToggleLeft, ToggleRight,
   MessageSquare, Mail, Copy, Download, Users, Smartphone, Send, Loader2,
-  ShieldCheck, Crown } from "lucide-react";
+  ShieldCheck, Crown, Lock, Unlock } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { useBillingConfig } from "@/hooks/useBillingConfig";
@@ -46,6 +46,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useAuth } from "@/hooks/useAuth";
 import { useAdminPublications, useDeletePublication, useUpdatePublication } from "@/hooks/usePublications";
+import { useSetPublicationAccess } from "@/hooks/usePremium";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { format } from "date-fns";
@@ -69,6 +70,26 @@ export default function AdminDashboard() {
   const navigate = useNavigate();
 
   const [sendingNewsletter, setSendingNewsletter] = useState(false);
+  // Réserver aux abonnés / rendre gratuit (toutes catégories) : confirmation obligatoire,
+  // qui rappelle le type de document pour éviter de réserver un mémoire ou un article par erreur.
+  const setAccess = useSetPublicationAccess();
+  const [accessTarget, setAccessTarget] = useState<{ id: string; title: string; category: Category; premium: boolean } | null>(null);
+  const [accessBusyId, setAccessBusyId] = useState<string | null>(null);
+
+  const handleConfirmAccess = async () => {
+    if (!accessTarget) return;
+    const { id, premium } = accessTarget;
+    setAccessTarget(null);
+    setAccessBusyId(id);
+    try {
+      await setAccess.mutateAsync({ publicationId: id, accessLevel: premium ? "free" : "premium" });
+      toast.success(premium ? "Redevenu gratuit : PDF de nouveau public" : "Réservé aux abonnés : PDF déplacé dans le stockage privé");
+    } catch (err) {
+      toast.error("Changement impossible : " + (err instanceof Error ? err.message : "erreur inconnue"));
+    } finally {
+      setAccessBusyId(null);
+    }
+  };
 
   // Warm up all admin route bundles so navigation is instant
   useEffect(() => {
@@ -386,6 +407,7 @@ export default function AdminDashboard() {
                   <TableHead>Titre</TableHead>
                   <TableHead>Catégorie</TableHead>
                   <TableHead>Auteur</TableHead>
+                  <TableHead className="text-center">Accès</TableHead>
                   <TableHead className="text-center">Vues</TableHead>
                   <TableHead className="text-center">Statut</TableHead>
                   <TableHead>Date</TableHead>
@@ -422,6 +444,26 @@ export default function AdminDashboard() {
                         </Badge>
                       </TableCell>
                       <TableCell className="text-muted-foreground">{pub.author}</TableCell>
+                      <TableCell className="text-center">
+                        {(() => {
+                          const premium = pub.access_level === "premium";
+                          const hasPdf = !!pub.file_url || !!pub.premium_file_path;
+                          if (!hasPdf) return <span className="text-xs text-muted-foreground">Aucun PDF</span>;
+                          return (
+                            <Button
+                              variant={premium ? "outline" : "ghost"}
+                              size="sm"
+                              disabled={!!accessBusyId}
+                              onClick={() => setAccessTarget({ id: pub.id, title: pub.title, category: pub.category as Category, premium })}
+                              className={cn("gap-1 whitespace-nowrap", premium ? "border-amber-500/60 text-amber-700 dark:text-amber-400" : "text-muted-foreground")}
+                              title={premium ? "Rendre gratuit" : "Réserver aux abonnés"}
+                            >
+                              {accessBusyId === pub.id ? <Loader2 className="h-4 w-4 animate-spin" /> : premium ? <Lock className="h-4 w-4" /> : <Unlock className="h-4 w-4" />}
+                              {premium ? "Abonnés" : "Gratuit"}
+                            </Button>
+                          );
+                        })()}
+                      </TableCell>
                       <TableCell className="text-center">{pub.views_count}</TableCell>
                       <TableCell className="text-center">
                         <Button
@@ -541,6 +583,39 @@ export default function AdminDashboard() {
           )}
         </div>
       </div>
+
+      <AlertDialog open={!!accessTarget} onOpenChange={(open) => !open && setAccessTarget(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {accessTarget?.premium ? "Rendre ce document gratuit ?" : "Réserver ce document aux abonnés ?"}
+            </AlertDialogTitle>
+            <AlertDialogDescription asChild>
+              <div className="space-y-2">
+                {accessTarget && (
+                  <div>
+                    <Badge className={cn("mr-1.5 align-middle", categoryConfig[accessTarget.category]?.className)}>
+                      {categoryConfig[accessTarget.category]?.label}
+                    </Badge>
+                    <strong className="text-foreground">{accessTarget.title}</strong>
+                  </div>
+                )}
+                <p>
+                  {accessTarget?.premium
+                    ? "Le PDF redeviendra public : tout le monde pourra le lire."
+                    : "Le PDF sera déplacé dans le stockage privé : seuls les abonnés Premium pourront le lire (quand le contrôle Premium est activé). Vous pourrez le rendre gratuit à tout moment."}
+                </p>
+              </div>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Annuler</AlertDialogCancel>
+            <AlertDialogAction onClick={handleConfirmAccess}>
+              {accessTarget?.premium ? "Rendre gratuit" : "Réserver aux abonnés"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

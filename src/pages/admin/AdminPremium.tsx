@@ -73,7 +73,7 @@ export default function AdminPremium() {
             <TabsTrigger value="erreurs">Erreurs</TabsTrigger>
             <TabsTrigger value="notifications">Notifications</TabsTrigger>
             <TabsTrigger value="formules">Formules & prix</TabsTrigger>
-            <TabsTrigger value="livres">Livres Premium</TabsTrigger>
+            <TabsTrigger value="livres">Documents Premium</TabsTrigger>
             <TabsTrigger value="reglages">Réglages</TabsTrigger>
           </TabsList>
           <TabsContent value="abonnes"><SubscribersTab /></TabsContent>
@@ -508,7 +508,7 @@ function BooksTab() {
     <div className="space-y-4">
       <div className="rounded-lg border border-amber-500/40 bg-amber-500/5 p-3 text-sm space-y-1">
         <p className="font-medium">
-          Pour réserver un livre aux abonnés : appuyez sur « Réserver aux abonnés » à côté du livre.
+          Pour réserver un document aux abonnés (livre, mémoire, TFC ou article) : appuyez sur « Réserver aux abonnés » à côté du document. Le même bouton existe dans le tableau des publications du Dashboard (colonne « Accès »).
         </p>
         <p className="text-muted-foreground">
           {premiumCount} publication{premiumCount > 1 ? "s" : ""} réservée{premiumCount > 1 ? "s" : ""} aux abonnés. Les non-abonnés ne

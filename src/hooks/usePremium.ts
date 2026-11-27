@@ -202,6 +202,7 @@ export function useSetPublicationAccess() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["admin-premium-publications"] });
+      qc.invalidateQueries({ queryKey: ["admin-publications"] });
       qc.invalidateQueries({ queryKey: ["publications"] });
       qc.invalidateQueries({ queryKey: ["publication"] });
       qc.invalidateQueries({ queryKey: ["reading-url"] });
