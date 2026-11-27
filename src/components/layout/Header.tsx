@@ -199,6 +199,14 @@ export function Header() {
                     {t("nav.myProfile")}
                     {!hidePremiumUI && isPremium && <Crown className="h-3 w-3 text-primary ml-auto" />}
                   </Link>
+                  <Link
+                    to="/espace-auteur"
+                    onClick={(event) => handleInternalNavigation("/espace-auteur", event)}
+                    className="flex items-center gap-2 px-4 py-3 rounded-lg text-base font-medium text-muted-foreground hover:bg-accent hover:text-foreground"
+                  >
+                    <Feather className="h-4 w-4" />
+                    Espace Auteur
+                  </Link>
                   {isAdmin && (
                     <Link
                       to="/admin/dashboard"

@@ -20,6 +20,8 @@ export const loadAdminDevicesPage = () => import("@/pages/admin/AdminDevices");
 export const loadAdminSubmissionsPage = () => import("@/pages/admin/AdminSubmissions");
 export const loadDepotMemoirePage = () => import("@/pages/DepotMemoire");
 export const loadChatPage = () => import("@/pages/Chat");
+export const loadEspaceAuteurPage = () => import("@/pages/EspaceAuteur");
+export const loadAdminAuthorProgramPage = () => import("@/pages/admin/AdminAuthorProgram");
 
 export const loadNotFoundPage = () => import("@/pages/NotFound");
 export const loadAdminCertificatesPage = () => import("@/pages/admin/AdminCertificates");
@@ -44,6 +46,7 @@ export function preloadAdminRoutes() {
     loadAdminCertificatesPage(),
     loadAdminSeoPage(),
     loadAdminAuthLogsPage(),
+    loadAdminAuthorProgramPage(),
   ]);
 }
 
@@ -103,8 +106,10 @@ const PREFIX_LOADERS: Array<[string, () => Promise<unknown>]> = [
   ["/admin/premium", loadAdminPremiumPage],
   ["/admin/seo", loadAdminSeoPage],
   ["/admin/auth-logs", loadAdminAuthLogsPage],
+  ["/admin/espace-auteurs", loadAdminAuthorProgramPage],
   ["/admin", loadAdminLoginPage],
   ["/depot-memoire", loadDepotMemoirePage],
+  ["/espace-auteur", loadEspaceAuteurPage],
   ["/chat", loadChatPage],
   
   ["/verify/", loadVerifyCertificatePage],

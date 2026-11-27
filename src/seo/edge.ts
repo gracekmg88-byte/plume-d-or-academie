@@ -265,6 +265,7 @@ const APP_ROUTES = new Set([
   "/abonnement/payer",
   "/abonnement/retour",
   "/depot-memoire",
+  "/espace-auteur",
   "/chat",
   // « /installer » n'est pas listée : l'application y affiche la page introuvable → 404.
   "/verification",
@@ -286,6 +287,7 @@ const PRIVATE_ROUTES = new Set([
   "/auth",
   "/reset-password",
   "/profil",
+  "/espace-auteur",
   "/abonnement/payer",
   "/abonnement/retour",
   "/chat",

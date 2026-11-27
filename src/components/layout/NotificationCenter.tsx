@@ -28,6 +28,10 @@ export function NotificationCenter() {
     }
     if (notification.type === "publication" && notification.reference_id) {
       navigate(`/publication/${notification.reference_id}`);
+    } else if (notification.type === "author") {
+      navigate("/espace-auteur?onglet=ouvrages");
+    } else if (notification.type === "author_admin") {
+      navigate("/admin/espace-auteurs");
     } else if (notification.type === "subscription") {
       // Rappel d'expiration de l'abonnement Premium → profil (section « Mon abonnement »).
       navigate("/profil");

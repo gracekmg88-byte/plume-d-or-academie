@@ -1,0 +1,522 @@
+// Administration du programme auteurs (intégrée à l'administration existante) :
+// ouvrages soumis (vérification, corrections, refus, approbation, publication), comptes auteurs,
+// contrat de distribution (versions) et réglages du programme.
+import { useEffect, useMemo, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import { format } from "date-fns";
+import { fr } from "date-fns/locale";
+import {
+  ArrowLeft, BookOpen, Check, ExternalLink, Eye, Feather, FileText, Loader2, PenLine, Rocket, ScrollText,
+  Settings2, ShieldAlert, Undo2, Users, X,
+} from "lucide-react";
+import { BACK_TO_DASHBOARD_STATE } from "@/lib/admin-nav";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Switch } from "@/components/ui/switch";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Textarea } from "@/components/ui/textarea";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
+  AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { toast } from "sonner";
+import { useAuth } from "@/hooks/useAuth";
+import {
+  AUTHOR_STATUS, authorErrorMessage, openSubmissionFile, signedSubmissionUrl, SUBMISSION_STATUS,
+  useAdminActivateContract, useAdminAuthors, useAdminAuthorSettings, useAdminAuthorSubmissions, useAdminContracts,
+  useAdminPublishSubmission, useAdminReviewSubmission, useAdminSaveAuthorSetting, useAdminSaveContractDraft,
+  useAdminSetAuthorStatus, type AdminAuthorRow, type AdminSubmissionRow, type AuthorContract, type SubmissionStatus,
+} from "@/hooks/useAuthorSpace";
+import { StatusBadge, SubmissionHistory } from "@/components/author/AuthorSubmissionList";
+import { cn } from "@/lib/utils";
+
+const fmt = (d: string | null | undefined) => (d ? format(new Date(d), "dd/MM/yyyy HH:mm", { locale: fr }) : "—");
+const LANG: Record<string, string> = { fr: "Français", en: "Anglais", ln: "Lingala", sw: "Swahili", kg: "Kikongo", lua: "Tshiluba", autre: "Autre" };
+const TABS = ["ouvrages", "auteurs", "contrat", "reglages"] as const;
+
+export default function AdminAuthorProgram() {
+  const { user, isAdmin, loading } = useAuth();
+  const [params, setParams] = useSearchParams();
+  const tab = (TABS as readonly string[]).includes(params.get("onglet") ?? "") ? params.get("onglet")! : "ouvrages";
+
+  if (loading) return <div className="min-h-screen flex items-center justify-center"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>;
+  if (!user || !isAdmin) {
+    return (
+      <div className="min-h-screen flex items-center justify-center p-4 text-center">
+        <div><h1 className="font-serif text-2xl font-bold mb-4">Accès non autorisé</h1><Link to="/admin"><Button>Se connecter</Button></Link></div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-background">
+      <header className="sticky top-0 z-50 bg-secondary border-b border-border pt-[env(safe-area-inset-top)]">
+        <div className="container flex h-16 items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="h-9 w-9 shrink-0 rounded-full bg-primary text-primary-foreground flex items-center justify-center"><Feather className="h-5 w-5" /></div>
+            <span className="font-serif font-bold text-secondary-foreground truncate">Programme auteurs</span>
+          </div>
+          <Link to="/admin/dashboard" state={BACK_TO_DASHBOARD_STATE} className="text-secondary-foreground/70 hover:text-secondary-foreground text-sm flex items-center gap-1 shrink-0">
+            <ArrowLeft className="h-4 w-4" /> Dashboard
+          </Link>
+        </div>
+      </header>
+      <div className="container py-6 sm:py-8">
+        <Tabs value={tab} onValueChange={(t) => setParams(t === "ouvrages" ? {} : { onglet: t }, { replace: true })}>
+          <TabsList className="grid w-full grid-cols-4 sm:w-auto sm:inline-grid mb-6">
+            <TabsTrigger value="ouvrages" className="gap-1.5"><BookOpen className="h-4 w-4 hidden sm:block" />Ouvrages</TabsTrigger>
+            <TabsTrigger value="auteurs" className="gap-1.5"><Users className="h-4 w-4 hidden sm:block" />Auteurs</TabsTrigger>
+            <TabsTrigger value="contrat" className="gap-1.5"><ScrollText className="h-4 w-4 hidden sm:block" />Contrat</TabsTrigger>
+            <TabsTrigger value="reglages" className="gap-1.5"><Settings2 className="h-4 w-4 hidden sm:block" />Réglages</TabsTrigger>
+          </TabsList>
+          <TabsContent value="ouvrages"><SubmissionsTab /></TabsContent>
+          <TabsContent value="auteurs"><AuthorsTab /></TabsContent>
+          <TabsContent value="contrat"><ContractTab /></TabsContent>
+          <TabsContent value="reglages"><SettingsTab /></TabsContent>
+        </Tabs>
+      </div>
+    </div>
+  );
+}
+
+/* =============================================================================== Ouvrages */
+
+const FILTERS: { key: string; label: string; statuses: SubmissionStatus[] }[] = [
+  { key: "todo", label: "À traiter", statuses: ["submitted", "under_review", "approved"] },
+  { key: "changes", label: "Corrections", statuses: ["changes_requested"] },
+  { key: "published", label: "Publiés", statuses: ["published"] },
+  { key: "rejected", label: "Refusés", statuses: ["rejected"] },
+  { key: "all", label: "Tous", statuses: ["submitted", "under_review", "changes_requested", "approved", "published", "rejected"] },
+];
+
+function SubmissionsTab() {
+  const { data = [], isLoading } = useAdminAuthorSubmissions();
+  const [filter, setFilter] = useState("todo");
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const current = FILTERS.find((f) => f.key === filter)!;
+  const list = data.filter((s) => current.statuses.includes(s.status as SubmissionStatus));
+  const selected = data.find((s) => s.id === selectedId) ?? null;
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap gap-2">
+        {FILTERS.map((f) => {
+          const n = data.filter((s) => f.statuses.includes(s.status as SubmissionStatus)).length;
+          return (
+            <Button key={f.key} size="sm" variant={filter === f.key ? "default" : "outline"} onClick={() => setFilter(f.key)}>
+              {f.label}{n > 0 && <span className="ml-1.5 opacity-70">{n}</span>}
+            </Button>
+          );
+        })}
+      </div>
+      {isLoading ? (
+        <div className="py-10 flex justify-center"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>
+      ) : list.length === 0 ? (
+        <div className="rounded-xl border border-dashed p-10 text-center text-muted-foreground">Aucun ouvrage dans cette liste.</div>
+      ) : (
+        <div className="grid gap-3">
+          {list.map((s) => (
+            <button key={s.id} onClick={() => setSelectedId(s.id)}
+              className="text-left rounded-xl border bg-card p-4 hover:shadow-elegant transition-shadow flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4">
+              <div className="min-w-0 flex-1">
+                <div className="font-semibold break-words">{s.title}</div>
+                <div className="text-xs text-muted-foreground">
+                  <span className="font-mono">{s.reference}</span> · {s.author_name}
+                  {s.author_profiles?.pen_name && s.author_profiles.pen_name !== s.author_name && ` (compte : ${s.author_profiles.pen_name})`}
+                  {" · "}soumis le {fmt(s.submitted_at)}{s.version > 1 && ` · v${s.version}`}
+                </div>
+              </div>
+              <StatusBadge status={s.status} />
+            </button>
+          ))}
+        </div>
+      )}
+      {selected && <SubmissionReviewDialog sub={selected} onClose={() => setSelectedId(null)} />}
+    </div>
+  );
+}
+
+type ReviewAction = "under_review" | "changes_requested" | "approved" | "rejected";
+
+function SubmissionReviewDialog({ sub, onClose }: { sub: AdminSubmissionRow; onClose: () => void }) {
+  const { user } = useAuth();
+  const review = useAdminReviewSubmission();
+  const publish = useAdminPublishSubmission();
+  const [cover, setCover] = useState("");
+  const [action, setAction] = useState<ReviewAction | null>(null);
+  const [note, setNote] = useState("");
+  const [confirmPublish, setConfirmPublish] = useState<"publish" | "unpublish" | null>(null);
+  const status = sub.status as SubmissionStatus;
+  const own = !!user && sub.user_id === user.id;
+
+  useEffect(() => {
+    let alive = true;
+    setCover("");
+    if (sub.cover_path) signedSubmissionUrl(sub.cover_path, 3600).then((u) => alive && setCover(u)).catch(() => undefined);
+    return () => { alive = false; };
+  }, [sub.cover_path]);
+
+  const runReview = async () => {
+    if (!action) return;
+    try {
+      await review.mutateAsync({ id: sub.id, status: action, note });
+      toast.success(`Statut : ${SUBMISSION_STATUS[action].label}`);
+      setAction(null); setNote("");
+    } catch (e) { toast.error(authorErrorMessage(e)); }
+  };
+
+  const runPublish = async () => {
+    if (!confirmPublish) return;
+    try {
+      await publish.mutateAsync({ id: sub.id, action: confirmPublish });
+      toast.success(confirmPublish === "publish" ? "Ouvrage publié dans le catalogue" : "Ouvrage retiré du catalogue");
+    } catch (e) { toast.error(authorErrorMessage(e)); }
+    setConfirmPublish(null);
+  };
+
+  const needsNote = action === "changes_requested" || action === "rejected";
+  const actions: { key: ReviewAction; label: string; icon: typeof Check; variant?: "outline" | "destructive" }[] = [];
+  if (status === "submitted") actions.push({ key: "under_review", label: "Commencer la vérification", icon: Eye, variant: "outline" });
+  if (status === "under_review") actions.push({ key: "approved", label: "Approuver", icon: Check });
+  if (["submitted", "under_review", "approved"].includes(status)) {
+    actions.push({ key: "changes_requested", label: "Demander des corrections", icon: PenLine, variant: "outline" });
+    actions.push({ key: "rejected", label: "Refuser", icon: X, variant: "destructive" });
+  }
+
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-3xl max-h-[92dvh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle className="font-serif text-xl pr-6 break-words">{sub.title}</DialogTitle>
+          <DialogDescription className="flex flex-wrap items-center gap-2">
+            <span className="font-mono">{sub.reference}</span> · version {sub.version} <StatusBadge status={status} />
+          </DialogDescription>
+        </DialogHeader>
+
+        {own && (
+          <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm flex gap-2">
+            <ShieldAlert className="h-4 w-4 mt-0.5 text-destructive shrink-0" />
+            C'est votre propre ouvrage : un autre administrateur doit le vérifier et le publier.
+          </div>
+        )}
+
+        <div className="grid gap-5 sm:grid-cols-[160px_1fr]">
+          <div className="space-y-2">
+            {cover ? <img src={cover} alt="Couverture" className="w-40 rounded-lg border object-cover" /> : <div className="w-40 aspect-[2/3] rounded-lg border bg-muted" />}
+            {sub.pdf_path && (
+              <Button size="sm" variant="outline" className="w-40 gap-1.5"
+                onClick={() => openSubmissionFile(sub.pdf_path!).catch((e) => toast.error(authorErrorMessage(e)))}>
+                <FileText className="h-4 w-4" /> Ouvrir le PDF
+              </Button>
+            )}
+            {cover && <a href={cover} target="_blank" rel="noopener noreferrer" className="block text-xs underline text-muted-foreground">Couverture en grand</a>}
+          </div>
+          <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 text-sm">
+            {sub.subtitle && <><dt className="text-muted-foreground">Sous-titre</dt><dd>{sub.subtitle}</dd></>}
+            <dt className="text-muted-foreground">Auteur</dt><dd>{sub.author_name}</dd>
+            <dt className="text-muted-foreground">Type</dt><dd className="capitalize">{sub.category}</dd>
+            <dt className="text-muted-foreground">Catégorie</dt><dd>{sub.genre ?? "—"}</dd>
+            <dt className="text-muted-foreground">Langue</dt><dd>{LANG[sub.language] ?? sub.language}</dd>
+            <dt className="text-muted-foreground">Pages</dt><dd>{sub.page_count ?? "—"}</dd>
+            <dt className="text-muted-foreground">Mots-clés</dt><dd>{sub.keywords.length ? sub.keywords.join(", ") : "—"}</dd>
+            <dt className="text-muted-foreground">Soumis le</dt><dd>{fmt(sub.submitted_at)}</dd>
+            <dt className="text-muted-foreground">Contrat</dt><dd>{sub.contract_acceptance_id ? "Accepté (date, version et empreinte enregistrées)" : "—"}</dd>
+          </dl>
+        </div>
+
+        {sub.summary && <div><h4 className="text-sm font-semibold mb-1">Résumé</h4><p className="text-sm whitespace-pre-line">{sub.summary}</p></div>}
+        {sub.author_bio && <div><h4 className="text-sm font-semibold mb-1">Biographie de l'auteur</h4><p className="text-sm whitespace-pre-line text-muted-foreground">{sub.author_bio}</p></div>}
+
+        <div><h4 className="text-sm font-semibold mb-2">Historique</h4><SubmissionHistory submissionId={sub.id} /></div>
+
+        {!own && (action ? (
+          <div className="space-y-2 rounded-lg border p-3">
+            <Label>{action === "changes_requested" ? "Corrections demandées (visibles par l'auteur) *" : action === "rejected" ? "Motif du refus (visible par l'auteur) *" : "Observation (facultative)"}</Label>
+            <Textarea value={note} onChange={(e) => setNote(e.target.value)} rows={4} maxLength={10000} />
+            <div className="flex gap-2 justify-end">
+              <Button variant="ghost" onClick={() => { setAction(null); setNote(""); }}>Annuler</Button>
+              <Button onClick={runReview} disabled={review.isPending || (needsNote && !note.trim())}
+                className={action === "rejected" ? "bg-destructive hover:bg-destructive/90" : ""}>
+                {review.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Confirmer : {SUBMISSION_STATUS[action].label}
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <DialogFooter className="flex-col sm:flex-row gap-2 sm:justify-start sm:flex-wrap">
+            {actions.map((a) => (
+              <Button key={a.key} variant={a.variant ?? "default"} onClick={() => setAction(a.key)} className="gap-1.5">
+                <a.icon className="h-4 w-4" />{a.label}
+              </Button>
+            ))}
+            {status === "approved" && (
+              <Button onClick={() => setConfirmPublish("publish")} className="gap-1.5" disabled={publish.isPending}>
+                <Rocket className="h-4 w-4" />Publier dans le catalogue
+              </Button>
+            )}
+            {status === "published" && sub.publication_id && (
+              <>
+                <Button variant="outline" asChild className="gap-1.5"><Link to={`/publication/${sub.publication_id}`} target="_blank"><ExternalLink className="h-4 w-4" />Voir la fiche</Link></Button>
+                <Button variant="outline" onClick={() => setConfirmPublish("unpublish")} className="gap-1.5" disabled={publish.isPending}><Undo2 className="h-4 w-4" />Dépublier</Button>
+              </>
+            )}
+          </DialogFooter>
+        ))}
+
+        <AlertDialog open={!!confirmPublish} onOpenChange={(o) => !o && setConfirmPublish(null)}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>{confirmPublish === "publish" ? "Publier cet ouvrage ?" : "Retirer cet ouvrage du catalogue ?"}</AlertDialogTitle>
+              <AlertDialogDescription>
+                {confirmPublish === "publish"
+                  ? "L'ouvrage sera ajouté au catalogue, réservé aux abonnés Premium, et ses pages lues compteront pour la rémunération de l'auteur. Comme pour toute nouvelle publication, tous les utilisateurs recevront une notification."
+                  : "La fiche sera masquée du catalogue. L'ouvrage repassera à « Approuvé » et pourra être republié."}
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Annuler</AlertDialogCancel>
+              <AlertDialogAction onClick={runPublish}>{publish.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Confirmer</AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/* =============================================================================== Auteurs */
+
+function AuthorsTab() {
+  const { data = [], isLoading } = useAdminAuthors();
+  const { data: subs = [] } = useAdminAuthorSubmissions();
+  const setStatus = useAdminSetAuthorStatus();
+  const { user } = useAuth();
+  const [selected, setSelected] = useState<AdminAuthorRow | null>(null);
+  const [pending, setPending] = useState<"approved" | "suspended" | "rejected" | null>(null);
+  const [note, setNote] = useState("");
+
+  const run = async () => {
+    if (!selected || !pending) return;
+    try {
+      await setStatus.mutateAsync({ id: selected.id, status: pending, note });
+      toast.success(`${selected.pen_name} : ${AUTHOR_STATUS[pending].label}`);
+      setSelected(null); setPending(null); setNote("");
+    } catch (e) { toast.error(authorErrorMessage(e)); }
+  };
+
+  if (isLoading) return <div className="py-10 flex justify-center"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>;
+  if (data.length === 0) return <div className="rounded-xl border border-dashed p-10 text-center text-muted-foreground">Aucune demande d'auteur pour le moment.</div>;
+
+  const works = selected ? subs.filter((s) => s.author_profile_id === selected.id) : [];
+
+  return (
+    <div className="grid gap-3">
+      {data.map((a) => {
+        const st = AUTHOR_STATUS[a.status] ?? AUTHOR_STATUS.pending;
+        return (
+          <button key={a.id} onClick={() => { setSelected(a); setPending(null); setNote(""); }}
+            className="text-left rounded-xl border bg-card p-4 hover:shadow-elegant transition-shadow flex flex-col sm:flex-row sm:items-center gap-2">
+            <div className="min-w-0 flex-1">
+              <div className="font-semibold">{a.pen_name}{a.legal_name && a.legal_name !== a.pen_name && <span className="font-normal text-muted-foreground"> ({a.legal_name})</span>}</div>
+              <div className="text-xs text-muted-foreground break-all">{a.email ?? "compte supprimé"} · demande du {fmt(a.created_at)} · {a.submissions_count} ouvrage(s) soumis, {a.published_count} publié(s)</div>
+            </div>
+            <Badge className={cn("border-0 w-fit", st.className)}>{st.label}</Badge>
+          </button>
+        );
+      })}
+
+      {selected && (
+        <Dialog open onOpenChange={(o) => !o && setSelected(null)}>
+          <DialogContent className="max-w-2xl max-h-[92dvh] overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle className="font-serif text-xl">{selected.pen_name}</DialogTitle>
+              <DialogDescription><Badge className={cn("border-0", AUTHOR_STATUS[selected.status]?.className)}>{AUTHOR_STATUS[selected.status]?.label}</Badge></DialogDescription>
+            </DialogHeader>
+            <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 text-sm">
+              <dt className="text-muted-foreground">Nom complet</dt><dd>{selected.legal_name ?? "—"}</dd>
+              <dt className="text-muted-foreground">E-mail</dt><dd className="break-all">{selected.email ?? "—"}</dd>
+              <dt className="text-muted-foreground">Téléphone</dt><dd>{selected.phone ?? "—"}</dd>
+              <dt className="text-muted-foreground">Lieu</dt><dd>{[selected.city, selected.country].filter(Boolean).join(", ") || "—"}</dd>
+              <dt className="text-muted-foreground">Demande</dt><dd>{fmt(selected.created_at)}</dd>
+              <dt className="text-muted-foreground">Dernière décision</dt><dd>{fmt(selected.reviewed_at)}</dd>
+            </dl>
+            {selected.biography && <div><h4 className="text-sm font-semibold mb-1">Biographie</h4><p className="text-sm whitespace-pre-line">{selected.biography}</p></div>}
+            {selected.admin_note && <div><h4 className="text-sm font-semibold mb-1">Observation envoyée</h4><p className="text-sm whitespace-pre-line text-muted-foreground">{selected.admin_note}</p></div>}
+            <div>
+              <h4 className="text-sm font-semibold mb-2">Ouvrages</h4>
+              {works.length === 0 ? <p className="text-sm text-muted-foreground">Aucun ouvrage soumis.</p> : (
+                <ul className="space-y-1.5 text-sm">{works.map((w) => (
+                  <li key={w.id} className="flex items-center justify-between gap-2"><span className="truncate">{w.title}</span><StatusBadge status={w.status} /></li>
+                ))}</ul>
+              )}
+              <p className="text-xs text-muted-foreground mt-2">Statistiques de lecture, revenus et retraits : disponibles avec le suivi des lectures et le calcul des rémunérations.</p>
+            </div>
+            {selected.user_id === user?.id ? (
+              <p className="text-sm text-muted-foreground">C'est votre propre compte : un autre administrateur doit le valider.</p>
+            ) : pending ? (
+              <div className="space-y-2 rounded-lg border p-3">
+                <Label>Message pour l'auteur {pending === "approved" ? "(facultatif)" : "(recommandé)"}</Label>
+                <Textarea value={note} onChange={(e) => setNote(e.target.value)} rows={3} maxLength={4000} />
+                <div className="flex justify-end gap-2">
+                  <Button variant="ghost" onClick={() => setPending(null)}>Annuler</Button>
+                  <Button onClick={run} disabled={setStatus.isPending}>{setStatus.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Confirmer : {AUTHOR_STATUS[pending].label}</Button>
+                </div>
+              </div>
+            ) : (
+              <DialogFooter className="flex-col sm:flex-row gap-2 sm:justify-start">
+                {selected.status !== "approved" && <Button onClick={() => setPending("approved")} className="gap-1.5"><Check className="h-4 w-4" />{selected.status === "suspended" ? "Réactiver" : "Valider l'auteur"}</Button>}
+                {selected.status === "pending" && <Button variant="outline" onClick={() => setPending("rejected")} className="gap-1.5"><X className="h-4 w-4" />Refuser la demande</Button>}
+                {selected.status === "approved" && <Button variant="destructive" onClick={() => setPending("suspended")}>Suspendre le compte</Button>}
+              </DialogFooter>
+            )}
+          </DialogContent>
+        </Dialog>
+      )}
+    </div>
+  );
+}
+
+/* =============================================================================== Contrat */
+
+function ContractTab() {
+  const { data = [], isLoading } = useAdminContracts();
+  const activate = useAdminActivateContract();
+  const saveDraft = useAdminSaveContractDraft();
+  const [viewId, setViewId] = useState<string | null>(null);
+  const [edit, setEdit] = useState<{ id?: string; version: string; title: string; body: string; exclusivity_months: string } | null>(null);
+  const [confirm, setConfirm] = useState<AuthorContract | null>(null);
+  const active = data.find((c) => c.status === "active");
+  const viewing = useMemo(() => data.find((c) => c.id === viewId) ?? active ?? data[0], [data, viewId, active]);
+
+  const startNew = () => {
+    const base = viewing;
+    setEdit({ version: "", title: base?.title ?? "", body: base?.body ?? "", exclusivity_months: String(base?.exclusivity_months ?? 24) });
+  };
+
+  const runSave = async () => {
+    if (!edit) return;
+    try {
+      await saveDraft.mutateAsync({ id: edit.id, version: edit.version.trim(), title: edit.title.trim(), body: edit.body, exclusivity_months: Number(edit.exclusivity_months) || 24 });
+      toast.success("Projet de contrat enregistré");
+      setEdit(null);
+    } catch (e) { toast.error(authorErrorMessage(e)); }
+  };
+
+  const runActivate = async () => {
+    if (!confirm) return;
+    try {
+      await activate.mutateAsync(confirm);
+      toast.success(`Contrat ${confirm.version} en vigueur`);
+    } catch (e) { toast.error(authorErrorMessage(e)); }
+    setConfirm(null);
+  };
+
+  if (isLoading) return <div className="py-10 flex justify-center"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>;
+
+  if (edit) {
+    return (
+      <div className="space-y-4 max-w-3xl">
+        <div className="grid gap-3 sm:grid-cols-[120px_1fr_160px]">
+          <div className="space-y-1.5"><Label>Version *</Label><Input value={edit.version} onChange={(e) => setEdit({ ...edit, version: e.target.value })} placeholder="1.1" maxLength={40} /></div>
+          <div className="space-y-1.5"><Label>Titre *</Label><Input value={edit.title} onChange={(e) => setEdit({ ...edit, title: e.target.value })} /></div>
+          <div className="space-y-1.5"><Label>Exclusivité (mois)</Label><Input type="number" min={1} max={120} value={edit.exclusivity_months} onChange={(e) => setEdit({ ...edit, exclusivity_months: e.target.value })} /></div>
+        </div>
+        <div className="space-y-1.5"><Label>Texte du contrat *</Label><Textarea rows={22} value={edit.body} onChange={(e) => setEdit({ ...edit, body: e.target.value })} className="font-mono text-xs" /></div>
+        <div className="flex gap-2"><Button onClick={runSave} disabled={saveDraft.isPending || !edit.version.trim() || !edit.title.trim() || edit.body.length < 100}>Enregistrer le projet</Button><Button variant="ghost" onClick={() => setEdit(null)}>Annuler</Button></div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      {!active && (
+        <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-4 text-sm">
+          <strong>Aucun contrat en vigueur.</strong> Les auteurs peuvent préparer leurs ouvrages, mais pas les soumettre.
+          Faites relire le projet par un juriste avant de l'activer : une version activée ne peut plus être modifiée.
+        </div>
+      )}
+      <div className="flex flex-wrap gap-2">
+        {data.map((c) => (
+          <Button key={c.id} size="sm" variant={viewing?.id === c.id ? "default" : "outline"} onClick={() => setViewId(c.id)}>
+            v{c.version} · {c.status === "active" ? "en vigueur" : c.status === "draft" ? "projet" : "archivé"}
+          </Button>
+        ))}
+        <Button size="sm" variant="ghost" onClick={startNew}>Nouvelle version</Button>
+      </div>
+      {viewing && (
+        <div className="space-y-3">
+          <div className="text-sm text-muted-foreground">
+            {viewing.title} · exclusivité {viewing.exclusivity_months} mois · part auteurs {Math.round(Number(viewing.author_share_rate) * 100)} %
+            {viewing.activated_at && ` · en vigueur depuis le ${fmt(viewing.activated_at)}`}
+          </div>
+          <ScrollArea className="h-[55vh] rounded-lg border bg-muted/30 p-4"><div className="whitespace-pre-line text-sm leading-relaxed">{viewing.body}</div></ScrollArea>
+          {viewing.status === "draft" && (
+            <div className="flex flex-wrap gap-2">
+              <Button variant="outline" onClick={() => setEdit({ id: viewing.id, version: viewing.version, title: viewing.title, body: viewing.body, exclusivity_months: String(viewing.exclusivity_months) })}>Modifier le projet</Button>
+              <Button onClick={() => setConfirm(viewing)}>Mettre en vigueur</Button>
+            </div>
+          )}
+        </div>
+      )}
+      <AlertDialog open={!!confirm} onOpenChange={(o) => !o && setConfirm(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Mettre en vigueur la version {confirm?.version} ?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Les auteurs devront accepter ce texte pour soumettre leurs ouvrages. Il ne pourra plus être modifié
+              (une correction demandera une nouvelle version). {active && `La version ${active.version} sera archivée.`}
+              Confirmez que le texte a été validé juridiquement.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter><AlertDialogCancel>Annuler</AlertDialogCancel><AlertDialogAction onClick={runActivate}>Mettre en vigueur</AlertDialogAction></AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </div>
+  );
+}
+
+/* =============================================================================== Réglages */
+
+function SettingsTab() {
+  const { data = [], isLoading } = useAdminAuthorSettings();
+  const save = useAdminSaveAuthorSetting();
+  const [values, setValues] = useState<Record<string, string>>({});
+  useEffect(() => { setValues(Object.fromEntries(data.map((s) => [s.key, s.value]))); }, [data]);
+
+  const commit = async (key: string, value: string) => {
+    try { await save.mutateAsync({ key, value }); toast.success("Réglage enregistré"); }
+    catch (e) { toast.error(authorErrorMessage(e)); }
+  };
+
+  if (isLoading) return <div className="py-10 flex justify-center"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>;
+  const boolKeys = new Set(["author_program_open", "reading_count_premium_only"]);
+
+  return (
+    <div className="space-y-3 max-w-3xl">
+      {data.map((s) => (
+        <div key={s.key} className="rounded-xl border bg-card p-4 flex flex-col sm:flex-row sm:items-center gap-3 justify-between">
+          <div className="min-w-0">
+            <div className="text-sm font-medium">{s.label}</div>
+            <div className="text-xs text-muted-foreground font-mono">{s.key}</div>
+          </div>
+          {boolKeys.has(s.key) ? (
+            <Switch checked={values[s.key] === "true"} disabled={save.isPending}
+              onCheckedChange={(v) => { setValues((x) => ({ ...x, [s.key]: String(v) })); commit(s.key, String(v)); }} />
+          ) : (
+            <div className="flex gap-2 shrink-0">
+              <Input className="w-28" inputMode="decimal" value={values[s.key] ?? ""} onChange={(e) => setValues((x) => ({ ...x, [s.key]: e.target.value }))} />
+              <Button size="sm" variant="outline" disabled={save.isPending || values[s.key] === s.value || !/^\d+(\.\d+)?$/.test(values[s.key] ?? "")}
+                onClick={() => commit(s.key, values[s.key])}>OK</Button>
+            </div>
+          )}
+        </div>
+      ))}
+      <p className="text-xs text-muted-foreground">
+        Les taux s'écrivent en décimal (0.40 = 40 %). Les changements s'appliquent aux prochains calculs ; les mois déjà clôturés ne changent jamais.
+      </p>
+    </div>
+  );
+}

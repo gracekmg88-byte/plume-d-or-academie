@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
-import { User, Mail, Crown, Calendar, LogOut, Star, BookOpen, Trash2, WifiOff, HardDrive } from "lucide-react";
+import { User, Mail, Crown, Calendar, LogOut, Star, BookOpen, Trash2, WifiOff, HardDrive, Feather, ChevronRight } from "lucide-react";
 import { NotificationPreferencesCard } from "@/components/profile/NotificationPreferencesCard";
 import { FavoritesSection } from "@/components/profile/FavoritesSection";
 import { MySubscriptionCard } from "@/components/profile/MySubscriptionCard";
@@ -203,6 +203,18 @@ export default function Profil() {
               <MySubscriptionCard />
 
               <FavoritesSection />
+
+              {/* Espace Auteur */}
+              <Link to="/espace-auteur" className="flex items-center gap-4 rounded-xl border border-border p-4 hover:bg-accent/50 transition-colors">
+                <div className="h-11 w-11 shrink-0 rounded-full bg-primary/10 flex items-center justify-center">
+                  <Feather className="h-5 w-5 text-primary" />
+                </div>
+                <div className="min-w-0 flex-1 text-left">
+                  <div className="font-semibold text-foreground">Espace Auteur</div>
+                  <div className="text-sm text-muted-foreground">Publiez vos ouvrages et suivez leur validation</div>
+                </div>
+                <ChevronRight className="h-5 w-5 text-muted-foreground" />
+              </Link>
 
               {/* Notification Preferences */}
               <NotificationPreferencesCard />

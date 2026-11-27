@@ -56,3 +56,6 @@ verify_jwt = false
 
 [functions.delete-account]
 verify_jwt = false
+
+[functions.author-publish]
+verify_jwt = false

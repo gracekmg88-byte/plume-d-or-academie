@@ -1,0 +1,403 @@
+// Espace Auteur : profil d'auteur, contrat, ouvrages soumis (côté auteur et côté administration).
+// Toutes les règles (statuts, droits, contrat, fichiers) sont vérifiées par la base : ces fonctions
+// ne font qu'appeler Supabase et rafraîchir l'affichage.
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/useAuth";
+import type { Database } from "@/integrations/supabase/types";
+
+type Tables = Database["public"]["Tables"];
+export type AuthorProfile = Tables["author_profiles"]["Row"];
+export type AuthorSubmission = Tables["author_submissions"]["Row"];
+export type AuthorSubmissionEvent = Tables["author_submission_events"]["Row"];
+export type AuthorContract = Tables["author_contracts"]["Row"];
+export type SubmissionStatus =
+  | "draft" | "submitted" | "under_review" | "changes_requested" | "approved" | "published" | "rejected";
+
+export const SUBMISSION_STATUS: Record<SubmissionStatus, { label: string; className: string; hint: string }> = {
+  draft: { label: "Brouillon", className: "bg-muted text-muted-foreground", hint: "Complétez l'ouvrage puis soumettez-le." },
+  submitted: { label: "Soumis", className: "bg-blue-500/10 text-blue-700 dark:text-blue-300", hint: "Reçu par l'équipe KMG, en attente de vérification." },
+  under_review: { label: "En cours de vérification", className: "bg-amber-500/10 text-amber-700 dark:text-amber-300", hint: "L'équipe KMG examine votre ouvrage." },
+  changes_requested: { label: "Corrections demandées", className: "bg-orange-500/10 text-orange-700 dark:text-orange-300", hint: "Lisez les observations, corrigez puis renvoyez." },
+  approved: { label: "Approuvé", className: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300", hint: "Validé : il sera publié prochainement." },
+  published: { label: "Publié", className: "bg-primary/15 text-primary", hint: "Disponible dans le catalogue KMG." },
+  rejected: { label: "Refusé", className: "bg-destructive/10 text-destructive", hint: "Voir le motif du refus." },
+};
+
+export const AUTHOR_STATUS: Record<string, { label: string; className: string }> = {
+  pending: { label: "En attente de validation", className: "bg-amber-500/10 text-amber-700 dark:text-amber-300" },
+  approved: { label: "Auteur validé", className: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300" },
+  suspended: { label: "Suspendu", className: "bg-destructive/10 text-destructive" },
+  rejected: { label: "Demande refusée", className: "bg-destructive/10 text-destructive" },
+};
+
+export const EDITABLE_STATUSES: SubmissionStatus[] = ["draft", "changes_requested"];
+export const AUTHOR_BUCKET = "author-submissions";
+export const MAX_PDF_BYTES = 50 * 1024 * 1024; // limite du stockage (formule gratuite Supabase)
+export const MAX_COVER_BYTES = 5 * 1024 * 1024;
+
+/** Message lisible pour une erreur renvoyée par Supabase (les règles de la base sont en français). */
+export function authorErrorMessage(err: unknown): string {
+  const msg = (err as { message?: string })?.message ?? "";
+  if (!msg) return "Une erreur est survenue. Réessayez.";
+  if (/permission denied|row-level security/i.test(msg)) return "Action non autorisée.";
+  if (/Failed to fetch|NetworkError|network/i.test(msg)) return "Connexion impossible. Vérifiez votre réseau.";
+  return msg;
+}
+
+export type ProgramSettings = {
+  royalty_author_share?: string;
+  reading_min_visible_seconds?: string;
+  reading_activity_window_seconds?: string;
+  withdrawal_min_amount?: string;
+  withdrawal_payout_days?: string;
+  author_program_open?: string;
+};
+
+export function useAuthorProgramSettings() {
+  return useQuery({
+    queryKey: ["author-program-settings"],
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("author_program_settings");
+      if (error) throw error;
+      return (data ?? {}) as ProgramSettings;
+    },
+    staleTime: 60_000,
+  });
+}
+
+export function useMyAuthorProfile() {
+  const { user } = useAuth();
+  return useQuery({
+    queryKey: ["my-author-profile", user?.id],
+    enabled: !!user,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("author_profiles").select("*").eq("user_id", user!.id).maybeSingle();
+      if (error) throw error;
+      return data as AuthorProfile | null;
+    },
+  });
+}
+
+export function useActiveContract() {
+  return useQuery({
+    queryKey: ["author-contract-active"],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("author_contracts").select("*").eq("status", "active").maybeSingle();
+      if (error) throw error;
+      return data as AuthorContract | null;
+    },
+    staleTime: 60_000,
+  });
+}
+
+export type AuthorProfileInput = {
+  pen_name: string;
+  legal_name?: string | null;
+  biography?: string | null;
+  phone?: string | null;
+  country?: string | null;
+  city?: string | null;
+};
+
+export function useSaveAuthorProfile() {
+  const { user } = useAuth();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, ...input }: AuthorProfileInput & { id?: string }) => {
+      if (!user) throw new Error("Connectez-vous d'abord.");
+      if (id) {
+        const { error } = await supabase.from("author_profiles").update(input).eq("id", id);
+        if (error) throw error;
+      } else {
+        const { error } = await supabase.from("author_profiles").insert({ ...input, user_id: user.id });
+        if (error) throw error;
+      }
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["my-author-profile"] }),
+  });
+}
+
+export function useMyAuthorSubmissions() {
+  const { user } = useAuth();
+  return useQuery({
+    queryKey: ["my-author-submissions", user?.id],
+    enabled: !!user,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("author_submissions")
+        .select("*")
+        .eq("user_id", user!.id)
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      return (data ?? []) as AuthorSubmission[];
+    },
+  });
+}
+
+export function useSubmissionEvents(submissionId: string | null | undefined) {
+  return useQuery({
+    queryKey: ["author-submission-events", submissionId],
+    enabled: !!submissionId,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("author_submission_events")
+        .select("*")
+        .eq("submission_id", submissionId!)
+        .order("created_at", { ascending: true });
+      if (error) throw error;
+      return (data ?? []) as AuthorSubmissionEvent[];
+    },
+  });
+}
+
+export type SubmissionInput = {
+  title: string;
+  subtitle?: string | null;
+  author_name: string;
+  author_bio?: string | null;
+  summary?: string | null;
+  category: Database["public"]["Enums"]["content_category"];
+  genre?: string | null;
+  language: string;
+  page_count?: number | null;
+  keywords: string[];
+  pdf_path?: string | null;
+  cover_path?: string | null;
+};
+
+export function useSaveSubmission() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, authorProfileId, ...input }: SubmissionInput & { id?: string; authorProfileId: string }) => {
+      if (id) {
+        const { data, error } = await supabase.from("author_submissions").update(input).eq("id", id).select("*").single();
+        if (error) throw error;
+        return data as AuthorSubmission;
+      }
+      const { data, error } = await supabase
+        .from("author_submissions")
+        // La référence (AUT-AAAA-NNNNN) est attribuée par la base ; la valeur envoyée est ignorée.
+        .insert({ ...input, author_profile_id: authorProfileId, reference: "" })
+        .select("*")
+        .single();
+      if (error) throw error;
+      return data as AuthorSubmission;
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["my-author-submissions"] }),
+  });
+}
+
+export function useDeleteDraft() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (sub: AuthorSubmission) => {
+      const { error, count } = await supabase.from("author_submissions").delete({ count: "exact" }).eq("id", sub.id);
+      if (error) throw error;
+      if (!count) throw new Error("Seul un brouillon jamais soumis peut être supprimé.");
+      const paths = [sub.pdf_path, sub.cover_path].filter(Boolean) as string[];
+      if (paths.length) await supabase.storage.from(AUTHOR_BUCKET).remove(paths);
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["my-author-submissions"] }),
+  });
+}
+
+/** Envoie un fichier dans le dossier privé de l'auteur : <user>/<ouvrage>/<nom>. Renvoie le chemin. */
+export async function uploadSubmissionFile(userId: string, submissionId: string, kind: "manuscrit" | "couverture", file: File) {
+  const ext = (file.name.split(".").pop() || (kind === "manuscrit" ? "pdf" : "jpg")).toLowerCase().replace(/[^a-z0-9]/g, "");
+  const path = `${userId}/${submissionId}/${kind}-${Date.now()}.${ext}`;
+  const { error } = await supabase.storage.from(AUTHOR_BUCKET).upload(path, file, {
+    contentType: file.type || (kind === "manuscrit" ? "application/pdf" : "image/jpeg"),
+    upsert: false,
+  });
+  if (error) throw error;
+  return path;
+}
+
+export async function signedSubmissionUrl(path: string, seconds = 600) {
+  const { data, error } = await supabase.storage.from(AUTHOR_BUCKET).createSignedUrl(path, seconds);
+  if (error || !data) throw error ?? new Error("Lien indisponible");
+  return data.signedUrl;
+}
+
+/** Ouvre un fichier privé dans un nouvel onglet (fenêtre ouverte tout de suite : pas de blocage des fenêtres). */
+export async function openSubmissionFile(path: string) {
+  const win = window.open("", "_blank");
+  try {
+    const url = await signedSubmissionUrl(path);
+    if (win) win.location.href = url;
+    else window.location.href = url;
+  } catch (err) {
+    win?.close();
+    throw err;
+  }
+}
+
+export function useSubmitWork() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ submissionId, contractId }: { submissionId: string; contractId: string }) => {
+      const { data, error } = await supabase.rpc("author_submit", { _submission_id: submissionId, _contract_id: contractId });
+      if (error) throw error;
+      return data as string; // numéro de référence
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["my-author-submissions"] }),
+  });
+}
+
+/* ------------------------------------------------------------------ administration */
+
+export type AdminAuthorRow = Database["public"]["Functions"]["admin_author_overview"]["Returns"][number];
+
+export function useAdminAuthors() {
+  return useQuery({
+    queryKey: ["admin-author-overview"],
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("admin_author_overview");
+      if (error) throw error;
+      return (data ?? []) as AdminAuthorRow[];
+    },
+  });
+}
+
+export function useAdminSetAuthorStatus() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, status, note }: { id: string; status: "approved" | "suspended" | "rejected"; note?: string }) => {
+      const { error } = await supabase.from("author_profiles").update({ status, admin_note: note?.trim() || null }).eq("id", id);
+      if (error) throw error;
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["admin-author-overview"] }),
+  });
+}
+
+export type AdminSubmissionRow = AuthorSubmission & { author_profiles: { pen_name: string } | null };
+
+export function useAdminAuthorSubmissions() {
+  return useQuery({
+    queryKey: ["admin-author-submissions"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("author_submissions")
+        .select("*, author_profiles(pen_name)")
+        .neq("status", "draft")
+        .order("submitted_at", { ascending: false, nullsFirst: false });
+      if (error) throw error;
+      return (data ?? []) as AdminSubmissionRow[];
+    },
+  });
+}
+
+export function useAdminReviewSubmission() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, status, note }: { id: string; status: "under_review" | "changes_requested" | "approved" | "rejected"; note?: string }) => {
+      const patch: Tables["author_submissions"]["Update"] = { status };
+      if (status === "changes_requested") patch.admin_note = note?.trim() || null;
+      if (status === "rejected") patch.rejection_reason = note?.trim() || null;
+      if (status === "approved" && note?.trim()) patch.admin_note = note.trim();
+      const { data, error } = await supabase.from("author_submissions").update(patch).eq("id", id).select("id");
+      if (error) throw error;
+      if (!data?.length) throw new Error("Ouvrage introuvable ou déjà traité.");
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["admin-author-submissions"] });
+      qc.invalidateQueries({ queryKey: ["admin-author-overview"] });
+    },
+  });
+}
+
+export function useAdminPublishSubmission() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, action }: { id: string; action: "publish" | "unpublish" }) => {
+      const { data, error } = await supabase.functions.invoke("author-publish", { body: { submission_id: id, action } });
+      if (error) {
+        // Le message de la fonction est dans le corps de la réponse.
+        const ctx = (error as { context?: Response }).context;
+        const body = ctx && typeof ctx.json === "function" ? await ctx.json().catch(() => null) : null;
+        throw new Error(body?.error || error.message);
+      }
+      if (data?.error) throw new Error(data.error);
+      return data as { publication_id: string; status: string };
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["admin-author-submissions"] });
+      qc.invalidateQueries({ queryKey: ["admin-author-overview"] });
+      qc.invalidateQueries({ queryKey: ["publications"] });
+    },
+  });
+}
+
+export function useAdminContracts() {
+  return useQuery({
+    queryKey: ["admin-author-contracts"],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("author_contracts").select("*").order("created_at", { ascending: false });
+      if (error) throw error;
+      return (data ?? []) as AuthorContract[];
+    },
+  });
+}
+
+export function useAdminActivateContract() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (contract: AuthorContract) => {
+      // Archive l'ancienne version active, puis active la nouvelle (une seule version active).
+      const { error: e1 } = await supabase.from("author_contracts").update({ status: "archived" }).eq("status", "active").neq("id", contract.id);
+      if (e1) throw e1;
+      const { error: e2 } = await supabase.from("author_contracts").update({ status: "active" }).eq("id", contract.id);
+      if (e2) throw e2;
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["admin-author-contracts"] });
+      qc.invalidateQueries({ queryKey: ["author-contract-active"] });
+    },
+  });
+}
+
+export function useAdminSaveContractDraft() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (c: { id?: string; version: string; title: string; body: string; exclusivity_months: number }) => {
+      if (c.id) {
+        const { error } = await supabase.from("author_contracts")
+          .update({ version: c.version, title: c.title, body: c.body, exclusivity_months: c.exclusivity_months })
+          .eq("id", c.id);
+        if (error) throw error;
+      } else {
+        const { error } = await supabase.from("author_contracts")
+          .insert({ version: c.version, title: c.title, body: c.body, exclusivity_months: c.exclusivity_months, status: "draft" });
+        if (error) throw error;
+      }
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["admin-author-contracts"] }),
+  });
+}
+
+export function useAdminAuthorSettings() {
+  return useQuery({
+    queryKey: ["admin-author-settings"],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("site_settings").select("id, key, value, label").eq("category", "auteurs").order("key");
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+}
+
+export function useAdminSaveAuthorSetting() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ key, value }: { key: string; value: string }) => {
+      const { data, error } = await supabase.from("site_settings").update({ value }).eq("key", key).eq("category", "auteurs").select("id");
+      if (error) throw error;
+      if (!data?.length) throw new Error("Réglage non enregistré.");
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["admin-author-settings"] });
+      qc.invalidateQueries({ queryKey: ["author-program-settings"] });
+    },
+  });
+}

@@ -10,7 +10,7 @@ export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "14.1"
+    PostgrestVersion: "14.18"
   }
   public: {
     Tables: {
@@ -120,6 +120,428 @@ export type Database = {
           user_id?: string | null
         }
         Relationships: []
+      }
+      author_adjustments: {
+        Row: {
+          amount: number
+          author_profile_id: string
+          created_at: string
+          created_by: string | null
+          id: string
+          period: string | null
+          reason: string
+        }
+        Insert: {
+          amount: number
+          author_profile_id: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          period?: string | null
+          reason: string
+        }
+        Update: {
+          amount?: number
+          author_profile_id?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          period?: string | null
+          reason?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "author_adjustments_author_profile_id_fkey"
+            columns: ["author_profile_id"]
+            isOneToOne: false
+            referencedRelation: "author_profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      author_contract_acceptances: {
+        Row: {
+          accepted_at: string
+          author_profile_id: string
+          contract_id: string
+          contract_sha256: string
+          contract_version: string
+          id: string
+          ip_address: string | null
+          submission_id: string | null
+          user_agent: string | null
+          user_id: string | null
+        }
+        Insert: {
+          accepted_at?: string
+          author_profile_id: string
+          contract_id: string
+          contract_sha256: string
+          contract_version: string
+          id?: string
+          ip_address?: string | null
+          submission_id?: string | null
+          user_agent?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          accepted_at?: string
+          author_profile_id?: string
+          contract_id?: string
+          contract_sha256?: string
+          contract_version?: string
+          id?: string
+          ip_address?: string | null
+          submission_id?: string | null
+          user_agent?: string | null
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "author_contract_acceptances_author_profile_id_fkey"
+            columns: ["author_profile_id"]
+            isOneToOne: false
+            referencedRelation: "author_profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "author_contract_acceptances_contract_id_fkey"
+            columns: ["contract_id"]
+            isOneToOne: false
+            referencedRelation: "author_contracts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "author_contract_acceptances_submission_fkey"
+            columns: ["submission_id"]
+            isOneToOne: false
+            referencedRelation: "author_submissions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      author_contracts: {
+        Row: {
+          activated_at: string | null
+          author_share_rate: number
+          body: string
+          created_at: string
+          created_by: string | null
+          exclusivity_months: number
+          id: string
+          status: string
+          title: string
+          updated_at: string
+          version: string
+        }
+        Insert: {
+          activated_at?: string | null
+          author_share_rate?: number
+          body: string
+          created_at?: string
+          created_by?: string | null
+          exclusivity_months: number
+          id?: string
+          status?: string
+          title: string
+          updated_at?: string
+          version: string
+        }
+        Update: {
+          activated_at?: string | null
+          author_share_rate?: number
+          body?: string
+          created_at?: string
+          created_by?: string | null
+          exclusivity_months?: number
+          id?: string
+          status?: string
+          title?: string
+          updated_at?: string
+          version?: string
+        }
+        Relationships: []
+      }
+      author_payments: {
+        Row: {
+          amount: number
+          author_profile_id: string
+          created_at: string
+          currency: string
+          id: string
+          method: string
+          note: string | null
+          paid_at: string
+          recorded_by: string | null
+          transaction_reference: string
+          withdrawal_request_id: string
+        }
+        Insert: {
+          amount: number
+          author_profile_id: string
+          created_at?: string
+          currency?: string
+          id?: string
+          method: string
+          note?: string | null
+          paid_at: string
+          recorded_by?: string | null
+          transaction_reference: string
+          withdrawal_request_id: string
+        }
+        Update: {
+          amount?: number
+          author_profile_id?: string
+          created_at?: string
+          currency?: string
+          id?: string
+          method?: string
+          note?: string | null
+          paid_at?: string
+          recorded_by?: string | null
+          transaction_reference?: string
+          withdrawal_request_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "author_payments_author_profile_id_fkey"
+            columns: ["author_profile_id"]
+            isOneToOne: false
+            referencedRelation: "author_profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "author_payments_withdrawal_request_id_fkey"
+            columns: ["withdrawal_request_id"]
+            isOneToOne: true
+            referencedRelation: "withdrawal_requests"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      author_profiles: {
+        Row: {
+          admin_note: string | null
+          author_id: string | null
+          biography: string | null
+          city: string | null
+          country: string | null
+          created_at: string
+          id: string
+          legal_name: string | null
+          pen_name: string
+          phone: string | null
+          reviewed_at: string | null
+          reviewed_by: string | null
+          status: string
+          updated_at: string
+          user_id: string | null
+        }
+        Insert: {
+          admin_note?: string | null
+          author_id?: string | null
+          biography?: string | null
+          city?: string | null
+          country?: string | null
+          created_at?: string
+          id?: string
+          legal_name?: string | null
+          pen_name: string
+          phone?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+          updated_at?: string
+          user_id?: string | null
+        }
+        Update: {
+          admin_note?: string | null
+          author_id?: string | null
+          biography?: string | null
+          city?: string | null
+          country?: string | null
+          created_at?: string
+          id?: string
+          legal_name?: string | null
+          pen_name?: string
+          phone?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+          updated_at?: string
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "author_profiles_author_id_fkey"
+            columns: ["author_id"]
+            isOneToOne: false
+            referencedRelation: "authors"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      author_submission_events: {
+        Row: {
+          actor_id: string | null
+          cover_path: string | null
+          created_at: string
+          from_status: string | null
+          id: number
+          note: string | null
+          pdf_path: string | null
+          submission_id: string
+          to_status: string
+          version: number
+        }
+        Insert: {
+          actor_id?: string | null
+          cover_path?: string | null
+          created_at?: string
+          from_status?: string | null
+          id?: never
+          note?: string | null
+          pdf_path?: string | null
+          submission_id: string
+          to_status: string
+          version: number
+        }
+        Update: {
+          actor_id?: string | null
+          cover_path?: string | null
+          created_at?: string
+          from_status?: string | null
+          id?: never
+          note?: string | null
+          pdf_path?: string | null
+          submission_id?: string
+          to_status?: string
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "author_submission_events_submission_id_fkey"
+            columns: ["submission_id"]
+            isOneToOne: false
+            referencedRelation: "author_submissions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      author_submissions: {
+        Row: {
+          admin_note: string | null
+          author_bio: string | null
+          author_name: string
+          author_profile_id: string
+          category: Database["public"]["Enums"]["content_category"]
+          contract_acceptance_id: string | null
+          cover_path: string | null
+          created_at: string
+          genre: string | null
+          id: string
+          keywords: string[]
+          language: string
+          page_count: number | null
+          pdf_path: string | null
+          publication_id: string | null
+          published_at: string | null
+          reference: string
+          rejection_reason: string | null
+          reviewed_at: string | null
+          reviewed_by: string | null
+          status: string
+          submitted_at: string | null
+          subtitle: string | null
+          summary: string | null
+          title: string
+          updated_at: string
+          user_id: string | null
+          version: number
+        }
+        Insert: {
+          admin_note?: string | null
+          author_bio?: string | null
+          author_name: string
+          author_profile_id: string
+          category?: Database["public"]["Enums"]["content_category"]
+          contract_acceptance_id?: string | null
+          cover_path?: string | null
+          created_at?: string
+          genre?: string | null
+          id?: string
+          keywords?: string[]
+          language?: string
+          page_count?: number | null
+          pdf_path?: string | null
+          publication_id?: string | null
+          published_at?: string | null
+          reference: string
+          rejection_reason?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+          submitted_at?: string | null
+          subtitle?: string | null
+          summary?: string | null
+          title: string
+          updated_at?: string
+          user_id?: string | null
+          version?: number
+        }
+        Update: {
+          admin_note?: string | null
+          author_bio?: string | null
+          author_name?: string
+          author_profile_id?: string
+          category?: Database["public"]["Enums"]["content_category"]
+          contract_acceptance_id?: string | null
+          cover_path?: string | null
+          created_at?: string
+          genre?: string | null
+          id?: string
+          keywords?: string[]
+          language?: string
+          page_count?: number | null
+          pdf_path?: string | null
+          publication_id?: string | null
+          published_at?: string | null
+          reference?: string
+          rejection_reason?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+          submitted_at?: string | null
+          subtitle?: string | null
+          summary?: string | null
+          title?: string
+          updated_at?: string
+          user_id?: string | null
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "author_submissions_author_profile_id_fkey"
+            columns: ["author_profile_id"]
+            isOneToOne: false
+            referencedRelation: "author_profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "author_submissions_contract_acceptance_id_fkey"
+            columns: ["contract_acceptance_id"]
+            isOneToOne: false
+            referencedRelation: "author_contract_acceptances"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "author_submissions_publication_id_fkey"
+            columns: ["publication_id"]
+            isOneToOne: false
+            referencedRelation: "publications"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       authors: {
         Row: {
@@ -232,6 +654,30 @@ export type Database = {
           id?: string
           user_id?: string
           user_name?: string
+        }
+        Relationships: []
+      }
+      client_events: {
+        Row: {
+          created_at: string
+          id: number
+          kind: string
+          reason: string | null
+          user_agent: string | null
+        }
+        Insert: {
+          created_at?: string
+          id?: never
+          kind: string
+          reason?: string | null
+          user_agent?: string | null
+        }
+        Update: {
+          created_at?: string
+          id?: never
+          kind?: string
+          reason?: string | null
+          user_agent?: string | null
         }
         Relationships: []
       }
@@ -356,6 +802,153 @@ export type Database = {
           },
         ]
       }
+      monthly_author_statements: {
+        Row: {
+          amount_earned: number
+          author_fund: number
+          author_name: string
+          author_profile_id: string
+          balance_after: number
+          books: Json
+          closed_at: string | null
+          created_at: string
+          eligible_pages: number
+          id: string
+          paid_to_date: number
+          period: string
+          pool_id: string
+          share_ratio: number
+          status: string
+          total_eligible_pages: number
+          updated_at: string
+        }
+        Insert: {
+          amount_earned?: number
+          author_fund?: number
+          author_name: string
+          author_profile_id: string
+          balance_after?: number
+          books?: Json
+          closed_at?: string | null
+          created_at?: string
+          eligible_pages?: number
+          id?: string
+          paid_to_date?: number
+          period: string
+          pool_id: string
+          share_ratio?: number
+          status?: string
+          total_eligible_pages?: number
+          updated_at?: string
+        }
+        Update: {
+          amount_earned?: number
+          author_fund?: number
+          author_name?: string
+          author_profile_id?: string
+          balance_after?: number
+          books?: Json
+          closed_at?: string | null
+          created_at?: string
+          eligible_pages?: number
+          id?: string
+          paid_to_date?: number
+          period?: string
+          pool_id?: string
+          share_ratio?: number
+          status?: string
+          total_eligible_pages?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "monthly_author_statements_author_profile_id_fkey"
+            columns: ["author_profile_id"]
+            isOneToOne: false
+            referencedRelation: "author_profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "monthly_author_statements_pool_id_fkey"
+            columns: ["pool_id"]
+            isOneToOne: false
+            referencedRelation: "monthly_revenue_pools"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      monthly_revenue_pools: {
+        Row: {
+          author_fund: number
+          author_share_rate: number
+          authors_count: number
+          calculated_at: string | null
+          channel_fees: number
+          closed_at: string | null
+          closed_by: string | null
+          created_at: string
+          currency: string
+          deductions_note: string | null
+          details: Json
+          eligible_pages: number
+          gross_revenue: number
+          id: string
+          kmg_share: number
+          net_eligible_revenue: number
+          other_deductions: number
+          period: string
+          status: string
+          total_pages_read: number
+          updated_at: string
+        }
+        Insert: {
+          author_fund?: number
+          author_share_rate?: number
+          authors_count?: number
+          calculated_at?: string | null
+          channel_fees?: number
+          closed_at?: string | null
+          closed_by?: string | null
+          created_at?: string
+          currency?: string
+          deductions_note?: string | null
+          details?: Json
+          eligible_pages?: number
+          gross_revenue?: number
+          id?: string
+          kmg_share?: number
+          net_eligible_revenue?: number
+          other_deductions?: number
+          period: string
+          status?: string
+          total_pages_read?: number
+          updated_at?: string
+        }
+        Update: {
+          author_fund?: number
+          author_share_rate?: number
+          authors_count?: number
+          calculated_at?: string | null
+          channel_fees?: number
+          closed_at?: string | null
+          closed_by?: string | null
+          created_at?: string
+          currency?: string
+          deductions_note?: string | null
+          details?: Json
+          eligible_pages?: number
+          gross_revenue?: number
+          id?: string
+          kmg_share?: number
+          net_eligible_revenue?: number
+          other_deductions?: number
+          period?: string
+          status?: string
+          total_pages_read?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
       newsletter_subscribers: {
         Row: {
           created_at: string
@@ -440,72 +1033,6 @@ export type Database = {
         }
         Relationships: []
       }
-      publications: {
-        Row: {
-          access_level: string
-          allow_download: boolean
-          author: string
-          category: Database["public"]["Enums"]["content_category"]
-          certification_status: Database["public"]["Enums"]["certification_status"]
-          cover_image_url: string | null
-          created_at: string
-          description: string | null
-          downloads_count: number
-          file_url: string | null
-          id: string
-          is_featured: boolean
-          is_published: boolean
-          premium_file_path: string | null
-          publication_number: string | null
-          summary: string | null
-          title: string
-          updated_at: string
-          views_count: number
-        }
-        Insert: {
-          access_level?: string
-          premium_file_path?: string | null
-          allow_download?: boolean
-          author: string
-          category: Database["public"]["Enums"]["content_category"]
-          certification_status?: Database["public"]["Enums"]["certification_status"]
-          cover_image_url?: string | null
-          created_at?: string
-          description?: string | null
-          downloads_count?: number
-          file_url?: string | null
-          id?: string
-          is_featured?: boolean
-          is_published?: boolean
-          publication_number?: string | null
-          summary?: string | null
-          title: string
-          updated_at?: string
-          views_count?: number
-        }
-        Update: {
-          access_level?: string
-          premium_file_path?: string | null
-          allow_download?: boolean
-          author?: string
-          category?: Database["public"]["Enums"]["content_category"]
-          certification_status?: Database["public"]["Enums"]["certification_status"]
-          cover_image_url?: string | null
-          created_at?: string
-          description?: string | null
-          downloads_count?: number
-          file_url?: string | null
-          id?: string
-          is_featured?: boolean
-          is_published?: boolean
-          publication_number?: string | null
-          summary?: string | null
-          title?: string
-          updated_at?: string
-          views_count?: number
-        }
-        Relationships: []
-      }
       payment_events: {
         Row: {
           event_id: string
@@ -557,7 +1084,7 @@ export type Database = {
           status: string
           subscription_id: string | null
           updated_at: string
-          user_id: string
+          user_id: string | null
         }
         Insert: {
           amount?: number | null
@@ -573,7 +1100,7 @@ export type Database = {
           status?: string
           subscription_id?: string | null
           updated_at?: string
-          user_id: string
+          user_id?: string | null
         }
         Update: {
           amount?: number | null
@@ -589,135 +1116,161 @@ export type Database = {
           status?: string
           subscription_id?: string | null
           updated_at?: string
-          user_id?: string
+          user_id?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "payments_plan_id_fkey"
+            columns: ["plan_id"]
+            isOneToOne: false
+            referencedRelation: "subscription_plans"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payments_subscription_id_fkey"
+            columns: ["subscription_id"]
+            isOneToOne: false
+            referencedRelation: "subscriptions"
+            referencedColumns: ["id"]
+          },
+        ]
       }
-      subscription_plans: {
+      publications: {
         Row: {
-          code: string
+          access_level: string
+          allow_download: boolean
+          author: string
+          author_profile_id: string | null
+          category: Database["public"]["Enums"]["content_category"]
+          certification_status: Database["public"]["Enums"]["certification_status"]
+          cover_image_url: string | null
           created_at: string
-          currency: string
           description: string | null
-          duration_days: number
-          google_play_base_plan_id: string | null
-          google_play_product_id: string | null
+          downloads_count: number
+          file_url: string | null
           id: string
-          is_active: boolean
-          name: string
-          price_amount: number | null
-          sort_order: number
+          is_featured: boolean
+          is_published: boolean
+          page_count: number | null
+          premium_file_path: string | null
+          publication_number: string | null
+          royalty_eligible: boolean
+          source_submission_id: string | null
+          summary: string | null
+          title: string
           updated_at: string
+          views_count: number
         }
         Insert: {
-          code: string
+          access_level?: string
+          allow_download?: boolean
+          author: string
+          author_profile_id?: string | null
+          category: Database["public"]["Enums"]["content_category"]
+          certification_status?: Database["public"]["Enums"]["certification_status"]
+          cover_image_url?: string | null
           created_at?: string
-          currency?: string
           description?: string | null
-          duration_days: number
-          google_play_base_plan_id?: string | null
-          google_play_product_id?: string | null
+          downloads_count?: number
+          file_url?: string | null
           id?: string
-          is_active?: boolean
-          name: string
-          price_amount?: number | null
-          sort_order?: number
+          is_featured?: boolean
+          is_published?: boolean
+          page_count?: number | null
+          premium_file_path?: string | null
+          publication_number?: string | null
+          royalty_eligible?: boolean
+          source_submission_id?: string | null
+          summary?: string | null
+          title: string
           updated_at?: string
+          views_count?: number
         }
         Update: {
-          code?: string
+          access_level?: string
+          allow_download?: boolean
+          author?: string
+          author_profile_id?: string | null
+          category?: Database["public"]["Enums"]["content_category"]
+          certification_status?: Database["public"]["Enums"]["certification_status"]
+          cover_image_url?: string | null
           created_at?: string
-          currency?: string
           description?: string | null
-          duration_days?: number
-          google_play_base_plan_id?: string | null
-          google_play_product_id?: string | null
+          downloads_count?: number
+          file_url?: string | null
           id?: string
-          is_active?: boolean
-          name?: string
-          price_amount?: number | null
-          sort_order?: number
+          is_featured?: boolean
+          is_published?: boolean
+          page_count?: number | null
+          premium_file_path?: string | null
+          publication_number?: string | null
+          royalty_eligible?: boolean
+          source_submission_id?: string | null
+          summary?: string | null
+          title?: string
           updated_at?: string
+          views_count?: number
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "publications_author_profile_id_fkey"
+            columns: ["author_profile_id"]
+            isOneToOne: false
+            referencedRelation: "author_profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "publications_source_submission_id_fkey"
+            columns: ["source_submission_id"]
+            isOneToOne: false
+            referencedRelation: "author_submissions"
+            referencedColumns: ["id"]
+          },
+        ]
       }
-      subscription_reminders: {
+      reading_events: {
         Row: {
-          channels: string[]
-          error: string | null
-          expires_at: string
-          id: string
-          kind: string
-          notification_id: string | null
-          sent_at: string
-          user_id: string
+          active: boolean
+          id: number
+          outcome: string
+          page: number
+          received_at: string
+          reported_visible_ms: number
+          seq: number
+          server_elapsed_ms: number | null
+          session_id: string
         }
         Insert: {
-          channels?: string[]
-          error?: string | null
-          expires_at: string
-          id?: string
-          kind: string
-          notification_id?: string | null
-          sent_at?: string
-          user_id: string
+          active?: boolean
+          id?: never
+          outcome: string
+          page: number
+          received_at?: string
+          reported_visible_ms: number
+          seq: number
+          server_elapsed_ms?: number | null
+          session_id: string
         }
         Update: {
-          channels?: string[]
-          error?: string | null
-          expires_at?: string
-          id?: string
-          kind?: string
-          notification_id?: string | null
-          sent_at?: string
-          user_id?: string
+          active?: boolean
+          id?: never
+          outcome?: string
+          page?: number
+          received_at?: string
+          reported_visible_ms?: number
+          seq?: number
+          server_elapsed_ms?: number | null
+          session_id?: string
         }
-        Relationships: []
-      }
-      subscriptions: {
-        Row: {
-          created_at: string
-          created_by: string | null
-          expires_at: string | null
-          id: string
-          note: string | null
-          payment_provider: string
-          plan_id: string | null
-          provider_reference: string | null
-          started_at: string
-          status: string
-          updated_at: string
-          user_id: string
-        }
-        Insert: {
-          created_at?: string
-          created_by?: string | null
-          expires_at?: string | null
-          id?: string
-          note?: string | null
-          payment_provider: string
-          plan_id?: string | null
-          provider_reference?: string | null
-          started_at: string
-          status?: string
-          updated_at?: string
-          user_id: string
-        }
-        Update: {
-          created_at?: string
-          created_by?: string | null
-          expires_at?: string | null
-          id?: string
-          note?: string | null
-          payment_provider?: string
-          plan_id?: string | null
-          provider_reference?: string | null
-          started_at?: string
-          status?: string
-          updated_at?: string
-          user_id?: string
-        }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "reading_events_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "reading_sessions"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       reading_history: {
         Row: {
@@ -753,6 +1306,189 @@ export type Database = {
             columns: ["publication_id"]
             isOneToOne: false
             referencedRelation: "publications"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      reading_pages: {
+        Row: {
+          author_profile_id: string
+          counted_at: string
+          event_id: number | null
+          id: number
+          ineligible_reason: string | null
+          invalidated_at: string | null
+          invalidated_by: string | null
+          is_eligible: boolean
+          page: number
+          period: string
+          publication_id: string
+          session_id: string | null
+          user_id: string | null
+        }
+        Insert: {
+          author_profile_id: string
+          counted_at?: string
+          event_id?: number | null
+          id?: never
+          ineligible_reason?: string | null
+          invalidated_at?: string | null
+          invalidated_by?: string | null
+          is_eligible?: boolean
+          page: number
+          period: string
+          publication_id: string
+          session_id?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          author_profile_id?: string
+          counted_at?: string
+          event_id?: number | null
+          id?: never
+          ineligible_reason?: string | null
+          invalidated_at?: string | null
+          invalidated_by?: string | null
+          is_eligible?: boolean
+          page?: number
+          period?: string
+          publication_id?: string
+          session_id?: string | null
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "reading_pages_author_profile_id_fkey"
+            columns: ["author_profile_id"]
+            isOneToOne: false
+            referencedRelation: "author_profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reading_pages_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "reading_events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reading_pages_publication_id_fkey"
+            columns: ["publication_id"]
+            isOneToOne: false
+            referencedRelation: "publications"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reading_pages_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "reading_sessions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      reading_sessions: {
+        Row: {
+          app_version: string | null
+          client_session_key: string
+          ended_at: string | null
+          events_count: number
+          flag_reasons: string[]
+          flagged: boolean
+          id: string
+          ip_hash: string | null
+          last_event_at: string | null
+          pages_counted: number
+          platform: string | null
+          premium_at_start: boolean
+          publication_id: string | null
+          started_at: string
+          user_agent: string | null
+          user_id: string | null
+        }
+        Insert: {
+          app_version?: string | null
+          client_session_key: string
+          ended_at?: string | null
+          events_count?: number
+          flag_reasons?: string[]
+          flagged?: boolean
+          id?: string
+          ip_hash?: string | null
+          last_event_at?: string | null
+          pages_counted?: number
+          platform?: string | null
+          premium_at_start?: boolean
+          publication_id?: string | null
+          started_at?: string
+          user_agent?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          app_version?: string | null
+          client_session_key?: string
+          ended_at?: string | null
+          events_count?: number
+          flag_reasons?: string[]
+          flagged?: boolean
+          id?: string
+          ip_hash?: string | null
+          last_event_at?: string | null
+          pages_counted?: number
+          platform?: string | null
+          premium_at_start?: boolean
+          publication_id?: string | null
+          started_at?: string
+          user_agent?: string | null
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "reading_sessions_publication_id_fkey"
+            columns: ["publication_id"]
+            isOneToOne: false
+            referencedRelation: "publications"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      royalty_calculation_logs: {
+        Row: {
+          action: string
+          actor_id: string | null
+          created_at: string
+          id: number
+          input: Json
+          output: Json
+          period: string | null
+          pool_id: string | null
+        }
+        Insert: {
+          action: string
+          actor_id?: string | null
+          created_at?: string
+          id?: never
+          input?: Json
+          output?: Json
+          period?: string | null
+          pool_id?: string | null
+        }
+        Update: {
+          action?: string
+          actor_id?: string | null
+          created_at?: string
+          id?: never
+          input?: Json
+          output?: Json
+          period?: string | null
+          pool_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "royalty_calculation_logs_pool_id_fkey"
+            columns: ["pool_id"]
+            isOneToOne: false
+            referencedRelation: "monthly_revenue_pools"
             referencedColumns: ["id"]
           },
         ]
@@ -841,6 +1577,148 @@ export type Database = {
         }
         Relationships: []
       }
+      subscription_plans: {
+        Row: {
+          code: string
+          created_at: string
+          currency: string
+          description: string | null
+          duration_days: number
+          google_play_base_plan_id: string | null
+          google_play_product_id: string | null
+          id: string
+          is_active: boolean
+          name: string
+          price_amount: number | null
+          sort_order: number
+          updated_at: string
+        }
+        Insert: {
+          code: string
+          created_at?: string
+          currency?: string
+          description?: string | null
+          duration_days: number
+          google_play_base_plan_id?: string | null
+          google_play_product_id?: string | null
+          id?: string
+          is_active?: boolean
+          name: string
+          price_amount?: number | null
+          sort_order?: number
+          updated_at?: string
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          currency?: string
+          description?: string | null
+          duration_days?: number
+          google_play_base_plan_id?: string | null
+          google_play_product_id?: string | null
+          id?: string
+          is_active?: boolean
+          name?: string
+          price_amount?: number | null
+          sort_order?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      subscription_reminders: {
+        Row: {
+          channels: string[]
+          error: string | null
+          expires_at: string
+          id: string
+          kind: string
+          notification_id: string | null
+          sent_at: string
+          user_id: string
+        }
+        Insert: {
+          channels?: string[]
+          error?: string | null
+          expires_at: string
+          id?: string
+          kind: string
+          notification_id?: string | null
+          sent_at?: string
+          user_id: string
+        }
+        Update: {
+          channels?: string[]
+          error?: string | null
+          expires_at?: string
+          id?: string
+          kind?: string
+          notification_id?: string | null
+          sent_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "subscription_reminders_notification_id_fkey"
+            columns: ["notification_id"]
+            isOneToOne: false
+            referencedRelation: "notifications"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      subscriptions: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          expires_at: string | null
+          id: string
+          note: string | null
+          payment_provider: string
+          plan_id: string | null
+          provider_reference: string | null
+          started_at: string
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          expires_at?: string | null
+          id?: string
+          note?: string | null
+          payment_provider: string
+          plan_id?: string | null
+          provider_reference?: string | null
+          started_at: string
+          status?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          expires_at?: string | null
+          id?: string
+          note?: string | null
+          payment_provider?: string
+          plan_id?: string | null
+          provider_reference?: string | null
+          started_at?: string
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "subscriptions_plan_id_fkey"
+            columns: ["plan_id"]
+            isOneToOne: false
+            referencedRelation: "subscription_plans"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_profiles: {
         Row: {
           created_at: string
@@ -892,21 +1770,166 @@ export type Database = {
         }
         Relationships: []
       }
+      withdrawal_requests: {
+        Row: {
+          admin_note: string | null
+          amount: number
+          author_profile_id: string
+          beneficiary_name: string
+          created_at: string
+          currency: string
+          id: string
+          method: string
+          payment_details: Json
+          reference: string
+          reviewed_at: string | null
+          reviewed_by: string | null
+          status: string
+          updated_at: string
+          user_id: string | null
+        }
+        Insert: {
+          admin_note?: string | null
+          amount: number
+          author_profile_id: string
+          beneficiary_name: string
+          created_at?: string
+          currency?: string
+          id?: string
+          method: string
+          payment_details?: Json
+          reference: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+          updated_at?: string
+          user_id?: string | null
+        }
+        Update: {
+          admin_note?: string | null
+          amount?: number
+          author_profile_id?: string
+          beneficiary_name?: string
+          created_at?: string
+          currency?: string
+          id?: string
+          method?: string
+          payment_details?: Json
+          reference?: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+          updated_at?: string
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "withdrawal_requests_author_profile_id_fkey"
+            columns: ["author_profile_id"]
+            isOneToOne: false
+            referencedRelation: "author_profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
       admin_grant_premium: {
-        Args: { _days?: number | null; _note?: string | null; _user_id: string }
-        Returns: Database["public"]["Tables"]["subscriptions"]["Row"]
+        Args: { _days?: number; _note?: string; _user_id: string }
+        Returns: {
+          created_at: string
+          created_by: string | null
+          expires_at: string | null
+          id: string
+          note: string | null
+          payment_provider: string
+          plan_id: string | null
+          provider_reference: string | null
+          started_at: string
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "subscriptions"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
       admin_revoke_premium: {
-        Args: { _note?: string | null; _user_id: string }
+        Args: { _note?: string; _user_id: string }
         Returns: number
       }
-      premium_expires_at: { Args: { _user_id: string }; Returns: string | null }
-      user_has_premium: { Args: { _user_id: string }; Returns: boolean }
+      apply_paid_period: {
+        Args: {
+          _amount: number
+          _currency: string
+          _plan_id: string
+          _provider: string
+          _provider_data?: Json
+          _provider_reference: string
+          _user_id: string
+        }
+        Returns: {
+          created_at: string
+          created_by: string | null
+          expires_at: string | null
+          id: string
+          note: string | null
+          payment_provider: string
+          plan_id: string | null
+          provider_reference: string | null
+          started_at: string
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "subscriptions"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      author_balance: {
+        Args: { _author_profile_id: string }
+        Returns: {
+          adjustments: number
+          available: number
+          earned: number
+          in_progress: number
+          paid: number
+        }[]
+      }
+      admin_author_overview: {
+        Args: never
+        Returns: {
+          admin_note: string
+          biography: string
+          city: string
+          country: string
+          created_at: string
+          email: string
+          id: string
+          legal_name: string
+          pen_name: string
+          phone: string
+          published_count: number
+          reviewed_at: string
+          status: string
+          submissions_count: number
+          user_id: string
+        }[]
+      }
+      author_program_settings: { Args: never; Returns: Json }
+      author_submit: {
+        Args: { _contract_id: string; _submission_id: string }
+        Returns: string
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
@@ -919,9 +1942,30 @@ export type Database = {
         Returns: undefined
       }
       increment_views: { Args: { publication_id: string }; Returns: undefined }
+      is_approved_author: { Args: { _user_id: string }; Returns: boolean }
       is_premium: { Args: { _user_id: string }; Returns: boolean }
+      kmg_is_staff: { Args: never; Returns: boolean }
+      kmg_next_reference: { Args: { _kind: string }; Returns: string }
+      kmg_only_nulled: {
+        Args: { _cols: string[]; _new: Json; _old: Json }
+        Returns: boolean
+      }
+      kmg_period: { Args: { _ts?: string }; Returns: string }
+      kmg_setting_num: {
+        Args: { _default: number; _key: string }
+        Returns: number
+      }
+      kmg_setting_text: {
+        Args: { _default: string; _key: string }
+        Returns: string
+      }
+      my_author_profile_id: { Args: never; Returns: string }
       next_certificate_number: { Args: { _category?: string }; Returns: string }
       next_publication_number: { Args: { _category: string }; Returns: string }
+      premium_expires_at: { Args: { _user_id: string }; Returns: string }
+      refresh_all_premium_status: { Args: never; Returns: number }
+      refresh_premium_status: { Args: { _user_id: string }; Returns: undefined }
+      user_has_premium: { Args: { _user_id: string }; Returns: boolean }
     }
     Enums: {
       app_role: "admin"

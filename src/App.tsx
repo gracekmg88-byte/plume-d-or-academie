@@ -28,6 +28,8 @@ import {
   loadChatPage,
   loadContactPage,
   loadDepotMemoirePage,
+  loadEspaceAuteurPage,
+  loadAdminAuthorProgramPage,
   
   loadNotFoundPage,
   loadProfilPage,
@@ -60,6 +62,8 @@ const PublicationForm = lazy(loadPublicationFormPage);
 const AdminDevices = lazy(loadAdminDevicesPage);
 const AdminSubmissions = lazy(loadAdminSubmissionsPage);
 const DepotMemoire = lazy(loadDepotMemoirePage);
+const EspaceAuteur = lazy(loadEspaceAuteurPage);
+const AdminAuthorProgram = lazy(loadAdminAuthorProgramPage);
 const Chat = lazy(loadChatPage);
 
 const NotFound = lazy(loadNotFoundPage);
@@ -470,6 +474,7 @@ function AnimatedRoutes() {
           <Route path="/admin/devices" element={<AdminGuard><AdminDevices /></AdminGuard>} />
           <Route path="/admin/submissions" element={<AdminGuard><AdminSubmissions /></AdminGuard>} />
           <Route path="/depot-memoire" element={<DepotMemoire />} />
+          <Route path="/espace-auteur" element={<EspaceAuteur />} />
           <Route path="/chat" element={<Chat />} />
           <Route path="/installer" element={<NotFound />} />
           <Route path="/verify/:number" element={<VerifyCertificate />} />
@@ -481,6 +486,7 @@ function AnimatedRoutes() {
           <Route path="/admin/premium" element={<AdminGuard><AdminPremium /></AdminGuard>} />
           <Route path="/admin/seo" element={<AdminGuard><AdminSeo /></AdminGuard>} />
           <Route path="/admin/auth-logs" element={<AdminGuard><AdminAuthLogs /></AdminGuard>} />
+          <Route path="/admin/espace-auteurs" element={<AdminGuard><AdminAuthorProgram /></AdminGuard>} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </Suspense>
