@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { getCurrentHistoryEntryKey, saveScrollPosition } from "@/lib/scroll-restoration";
 import { ensureNavigationReady, preloadPublicationFlow } from "@/lib/route-preload";
 import { fetchPublication } from "@/hooks/usePublications";
+import { buildPublicationPath } from "@/lib/slug";
 
 const categoryLabel: Record<string, string> = {
   livre: "Livre",
@@ -79,7 +80,8 @@ function CarouselCard({
 
   return (
     <a
-      href={preview ? undefined : `/publication/${pub.id}`}
+      // Adresse officielle de la fiche (et non /publication/<id>, qui redirige) : Google suit ce lien.
+      href={preview ? undefined : buildPublicationPath(pub)}
       onClick={handleClick}
       className={preview ? "cursor-default block" : "block"}
       draggable={false}
