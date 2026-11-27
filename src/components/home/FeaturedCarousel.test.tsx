@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { MemoryRouter, Routes, Route, useLocation } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { FeaturedCarousel } from "./FeaturedCarousel";
@@ -35,11 +35,12 @@ vi.mock("embla-carousel-autoplay", () => ({
 vi.mock("@/components/ui/cached-image", () => ({
   CachedImage: ({ alt }: any) => <img alt={alt} />,
   preloadImages: () => {},
+  preloadImage: () => Promise.resolve(),
 }));
 
-vi.mock("@/lib/route-preload", () => ({ preloadPublicationFlow: () => {} }));
+vi.mock("@/lib/route-preload", () => ({ preloadPublicationFlow: () => {}, ensureNavigationReady: () => Promise.resolve() }));
 vi.mock("@/hooks/usePublications", () => ({ fetchPublication: () => Promise.resolve({}) }));
-vi.mock("@/lib/scroll-restoration", () => ({ saveScrollPosition: () => {} }));
+vi.mock("@/lib/scroll-restoration", () => ({ saveScrollPosition: () => {}, getCurrentHistoryEntryKey: () => "test" }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
 vi.mock("@/hooks/useFeaturedPublications", () => ({ useFeaturedPublications: () => ({ data: undefined, isLoading: false, isError: false, refetch: () => {} }) }));
 
@@ -102,13 +103,15 @@ describe("FeaturedCarousel", () => {
     sessionStorage.clear();
   });
 
-  it("ouvre le document au premier clic (mobile)", () => {
+  it("ouvre le document au premier clic (mobile)", async () => {
     const { getLocation } = renderWithRouter();
     // Title appears in both <h3> and CoverFallback fallback — use the card root.
     const card = document.querySelector<HTMLAnchorElement>(
       '[data-publication-card-id="pub-1"]'
     )!;
     fireEvent.click(card);
+    // La navigation attend le préchargement de la fiche (asynchrone).
+    await waitFor(() => expect(getLocation().pathname).toBe("/publication/pub-1"));
     const loc = getLocation();
     expect(loc.pathname).toBe("/publication/pub-1");
     expect((loc.state as any).returnPublicationId).toBe("pub-1");
