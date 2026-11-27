@@ -18,6 +18,9 @@ interface ProtectedPdfViewerProps {
   onPageChange?: (page: number) => void;
   /** Le document n'a pas pu être lu (réseau, lien expiré…) : la page peut fournir un nouveau lien. */
   onSourceError?: () => void;
+  /** Page réellement affichée (0 tant que le document n'est pas chargé ou en cas d'erreur) :
+   *  sert au suivi des pages lues du programme auteurs. N'influence pas l'affichage. */
+  onDisplayedPage?: (page: number) => void;
 }
 
 const FULLSCREEN_PREF_PREFIX = "pdfViewer:fullscreen:";
@@ -46,7 +49,7 @@ type View = { dx: number; dy: number; r: number };
 type Gesture = { d0: number; m0: { x: number; y: number }; base: View; L: number; T: number };
 const IDENTITY: View = { dx: 0, dy: 0, r: 1 };
 
-export function ProtectedPdfViewer({ fileUrl, title, initialPage, onPageChange, onSourceError }: ProtectedPdfViewerProps) {
+export function ProtectedPdfViewer({ fileUrl, title, initialPage, onPageChange, onSourceError, onDisplayedPage }: ProtectedPdfViewerProps) {
   // Appli Android : captures d'écran bloquées tant que le lecteur est affiché.
   useBlockScreenCapture();
   const prefKey = useMemo(() => `${FULLSCREEN_PREF_PREFIX}${stablePdfKey(fileUrl)}`, [fileUrl]);
@@ -747,6 +750,13 @@ export function ProtectedPdfViewer({ fileUrl, title, initialPage, onPageChange, 
     return () => { cancelAnimationFrame(raf1); cancelAnimationFrame(raf2); };
   }, [currentPage, initialResolvedPage, loading]);
 
+
+  // Signale la page affichée (suivi des pages lues) : uniquement une fois le document chargé.
+  const onDisplayedPageRef = useRef(onDisplayedPage);
+  onDisplayedPageRef.current = onDisplayedPage;
+  useEffect(() => {
+    onDisplayedPageRef.current?.(!loading && !error && numPages > 0 ? currentPage : 0);
+  }, [currentPage, loading, error, numPages]);
 
   // Sync with initialPage when it changes (e.g. from DB fetch)
   useEffect(() => {

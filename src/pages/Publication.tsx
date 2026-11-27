@@ -17,6 +17,7 @@ import { useOnlineStatus } from "@/hooks/useOffline";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { savePublicationOffline, getOfflinePublication, isPublicationCached, removeOfflinePublication, type OfflinePublication } from "@/lib/offline-storage";
 import { useTrackReading } from "@/hooks/useReadingHistory";
+import { useReadingTracker } from "@/hooks/useReadingTracker";
 import { supabase } from "@/integrations/supabase/client";
 import { FavoriteButton } from "@/components/publications/FavoriteButton";
 import { ShareButtons } from "@/components/publications/ShareButtons";
@@ -168,6 +169,8 @@ export default function Publication() {
   const [isCached, setIsCached] = useState(false);
   const [resumePage, setResumePage] = useState<number>(pageFromUrl || 1);
   const [currentViewPage, setCurrentViewPage] = useState<number>(pageFromUrl || 1);
+  // Page réellement affichée par le lecteur (0 = document pas encore chargé) : suivi des pages lues.
+  const [displayedPage, setDisplayedPage] = useState(0);
   const { startReading, updateDuration, savePageProgress } = useTrackReading();
   const readingRecordId = useRef<string | null>(null);
   const readingStart = useRef<number>(Date.now());
@@ -443,6 +446,10 @@ export default function Publication() {
 
   // Use offline data when not online
   const displayPub = isOnline ? publication : (offlineData || publication);
+
+  // Programme auteurs : signale au serveur les pages réellement lues (le serveur décide si elles
+  // comptent). Ne fait rien pour un ouvrage hors programme ou un lecteur non concerné.
+  useReadingTracker(publication?.royalty_eligible ? publication.id : undefined, displayedPage, "document-viewer", displayedPage > 0);
   // While we're still resolving a slug/publication_number to a UUID, keep the
   // loading skeleton visible to avoid a "not found" flash before the fetch runs.
   const resolvingId = !isUuid && resolvedUuid === undefined;
@@ -795,6 +802,7 @@ export default function Publication() {
                       initialPage={resumePage}
                       onPageChange={handlePageChange}
                       onSourceError={handleSourceError}
+                      onDisplayedPage={setDisplayedPage}
                     />
                     <p className="text-xs text-muted-foreground mt-2 flex items-center gap-1">
                       <Lock className="h-3 w-3" />

@@ -1925,7 +1925,48 @@ export type Database = {
           user_id: string
         }[]
       }
+      admin_flagged_sessions: {
+        Args: { _limit?: number }
+        Returns: {
+          eligible_pages: number
+          events_count: number
+          flag_reasons: string[]
+          last_event_at: string
+          pages_counted: number
+          platform: string
+          reader_email: string
+          session_id: string
+          started_at: string
+          title: string
+        }[]
+      }
+      admin_invalidate_session: {
+        Args: { _reason: string; _session_id: string }
+        Returns: number
+      }
+      admin_reading_overview: {
+        Args: { _period?: string }
+        Returns: {
+          author_name: string
+          eligible_pages: number
+          flagged_sessions: number
+          pages_counted: number
+          publication_id: string
+          sessions: number
+          title: string
+          unique_readers: number
+        }[]
+      }
       author_program_settings: { Args: never; Returns: Json }
+      reading_record_page: {
+        Args: { _active: boolean; _page: number; _seq: number; _session_id: string; _visible_ms: number }
+        Returns: string
+      }
+      reading_session_end: { Args: { _session_id: string }; Returns: undefined }
+      reading_session_start: {
+        Args: { _app_version?: string; _client_key: string; _platform?: string; _publication_id: string }
+        Returns: Json
+      }
       author_submit: {
         Args: { _contract_id: string; _submission_id: string }
         Returns: string

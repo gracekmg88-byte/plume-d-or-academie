@@ -401,3 +401,57 @@ export function useAdminSaveAuthorSetting() {
     },
   });
 }
+
+/* ------------------------------------------------------------------ lectures (administration) */
+
+export type ReadingOverviewRow = {
+  publication_id: string; title: string; author_name: string; pages_counted: number; eligible_pages: number;
+  unique_readers: number; sessions: number; flagged_sessions: number;
+};
+export type FlaggedSessionRow = {
+  session_id: string; started_at: string; last_event_at: string | null; reader_email: string | null; title: string | null;
+  platform: string | null; events_count: number; pages_counted: number; eligible_pages: number; flag_reasons: string[];
+};
+
+/** Mois au format AAAA-MM-01 (heure de Lubumbashi, comme la base). */
+export function currentPeriod(d = new Date()) {
+  const local = new Date(d.getTime() + 2 * 3600_000);
+  return `${local.getUTCFullYear()}-${String(local.getUTCMonth() + 1).padStart(2, "0")}-01`;
+}
+
+export function useAdminReadingOverview(period: string) {
+  return useQuery({
+    queryKey: ["admin-reading-overview", period],
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("admin_reading_overview", { _period: period });
+      if (error) throw error;
+      return (data ?? []) as ReadingOverviewRow[];
+    },
+  });
+}
+
+export function useAdminFlaggedSessions() {
+  return useQuery({
+    queryKey: ["admin-flagged-sessions"],
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("admin_flagged_sessions", { _limit: 100 });
+      if (error) throw error;
+      return (data ?? []) as FlaggedSessionRow[];
+    },
+  });
+}
+
+export function useAdminInvalidateSession() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ sessionId, reason }: { sessionId: string; reason: string }) => {
+      const { data, error } = await supabase.rpc("admin_invalidate_session", { _session_id: sessionId, _reason: reason });
+      if (error) throw error;
+      return data as number;
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["admin-flagged-sessions"] });
+      qc.invalidateQueries({ queryKey: ["admin-reading-overview"] });
+    },
+  });
+}

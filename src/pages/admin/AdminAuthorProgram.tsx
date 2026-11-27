@@ -6,7 +6,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 import {
-  ArrowLeft, BookOpen, Check, ExternalLink, Eye, Feather, FileText, Loader2, PenLine, Rocket, ScrollText,
+  Activity, ArrowLeft, BookOpen, Check, ExternalLink, Eye, Feather, FileText, Loader2, PenLine, Rocket, ScrollText,
   Settings2, ShieldAlert, Undo2, Users, X,
 } from "lucide-react";
 import { BACK_TO_DASHBOARD_STATE } from "@/lib/admin-nav";
@@ -29,14 +29,15 @@ import {
   AUTHOR_STATUS, authorErrorMessage, openSubmissionFile, signedSubmissionUrl, SUBMISSION_STATUS,
   useAdminActivateContract, useAdminAuthors, useAdminAuthorSettings, useAdminAuthorSubmissions, useAdminContracts,
   useAdminPublishSubmission, useAdminReviewSubmission, useAdminSaveAuthorSetting, useAdminSaveContractDraft,
-  useAdminSetAuthorStatus, type AdminAuthorRow, type AdminSubmissionRow, type AuthorContract, type SubmissionStatus,
+  useAdminSetAuthorStatus, useAdminReadingOverview, useAdminFlaggedSessions, useAdminInvalidateSession, currentPeriod,
+  type AdminAuthorRow, type AdminSubmissionRow, type AuthorContract, type SubmissionStatus,
 } from "@/hooks/useAuthorSpace";
 import { StatusBadge, SubmissionHistory } from "@/components/author/AuthorSubmissionList";
 import { cn } from "@/lib/utils";
 
 const fmt = (d: string | null | undefined) => (d ? format(new Date(d), "dd/MM/yyyy HH:mm", { locale: fr }) : "—");
 const LANG: Record<string, string> = { fr: "Français", en: "Anglais", ln: "Lingala", sw: "Swahili", kg: "Kikongo", lua: "Tshiluba", autre: "Autre" };
-const TABS = ["ouvrages", "auteurs", "contrat", "reglages"] as const;
+const TABS = ["ouvrages", "auteurs", "lectures", "contrat", "reglages"] as const;
 
 export default function AdminAuthorProgram() {
   const { user, isAdmin, loading } = useAuth();
@@ -67,14 +68,16 @@ export default function AdminAuthorProgram() {
       </header>
       <div className="container py-6 sm:py-8">
         <Tabs value={tab} onValueChange={(t) => setParams(t === "ouvrages" ? {} : { onglet: t }, { replace: true })}>
-          <TabsList className="grid w-full grid-cols-4 sm:w-auto sm:inline-grid mb-6">
+          <TabsList className="grid w-full grid-cols-5 sm:w-auto sm:inline-grid mb-6 h-auto">
             <TabsTrigger value="ouvrages" className="gap-1.5"><BookOpen className="h-4 w-4 hidden sm:block" />Ouvrages</TabsTrigger>
             <TabsTrigger value="auteurs" className="gap-1.5"><Users className="h-4 w-4 hidden sm:block" />Auteurs</TabsTrigger>
+            <TabsTrigger value="lectures" className="gap-1.5"><Activity className="h-4 w-4 hidden sm:block" />Lectures</TabsTrigger>
             <TabsTrigger value="contrat" className="gap-1.5"><ScrollText className="h-4 w-4 hidden sm:block" />Contrat</TabsTrigger>
             <TabsTrigger value="reglages" className="gap-1.5"><Settings2 className="h-4 w-4 hidden sm:block" />Réglages</TabsTrigger>
           </TabsList>
           <TabsContent value="ouvrages"><SubmissionsTab /></TabsContent>
           <TabsContent value="auteurs"><AuthorsTab /></TabsContent>
+          <TabsContent value="lectures"><ReadingsTab /></TabsContent>
           <TabsContent value="contrat"><ContractTab /></TabsContent>
           <TabsContent value="reglages"><SettingsTab /></TabsContent>
         </Tabs>
@@ -375,6 +378,129 @@ function AuthorsTab() {
           </DialogContent>
         </Dialog>
       )}
+    </div>
+  );
+}
+
+/* =============================================================================== Lectures */
+
+function shiftPeriod(period: string, months: number) {
+  const [y, m] = period.split("-").map(Number);
+  const d = new Date(Date.UTC(y, m - 1 + months, 1));
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}-01`;
+}
+
+function ReadingsTab() {
+  const [period, setPeriod] = useState(currentPeriod());
+  const { data: rows = [], isLoading } = useAdminReadingOverview(period);
+  const { data: flagged = [], isLoading: flaggedLoading } = useAdminFlaggedSessions();
+  const invalidate = useAdminInvalidateSession();
+  const [target, setTarget] = useState<string | null>(null);
+  const [reason, setReason] = useState("");
+  const label = format(new Date(`${period}T12:00:00Z`), "MMMM yyyy", { locale: fr });
+  const totals = rows.reduce(
+    (t, r) => ({ pages: t.pages + Number(r.eligible_pages), sessions: t.sessions + Number(r.sessions), flagged: t.flagged + Number(r.flagged_sessions) }),
+    { pages: 0, sessions: 0, flagged: 0 },
+  );
+  const isCurrent = period === currentPeriod();
+
+  const run = async () => {
+    if (!target) return;
+    try {
+      const n = await invalidate.mutateAsync({ sessionId: target, reason });
+      toast.success(`${n} page(s) déclarée(s) non admissible(s)`);
+      setTarget(null); setReason("");
+    } catch (e) { toast.error(authorErrorMessage(e)); }
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center gap-2">
+        <Button size="sm" variant="outline" aria-label="Mois précédent" onClick={() => setPeriod(shiftPeriod(period, -1))}>&lsaquo;</Button>
+        <span className="font-medium capitalize min-w-36 text-center">{label}</span>
+        <Button size="sm" variant="outline" aria-label="Mois suivant" disabled={isCurrent} onClick={() => setPeriod(shiftPeriod(period, 1))}>&rsaquo;</Button>
+      </div>
+      <div className="grid grid-cols-3 gap-3">
+        <div className="rounded-xl border bg-card p-4"><div className="text-xs text-muted-foreground">Pages admissibles</div><div className="text-2xl font-bold">{totals.pages}</div></div>
+        <div className="rounded-xl border bg-card p-4"><div className="text-xs text-muted-foreground">Sessions suivies</div><div className="text-2xl font-bold">{totals.sessions}</div></div>
+        <div className="rounded-xl border bg-card p-4"><div className="text-xs text-muted-foreground">Sessions signalées</div><div className="text-2xl font-bold">{totals.flagged}</div></div>
+      </div>
+
+      <div>
+        <h3 className="font-serif text-lg font-semibold mb-2">Ouvrages du programme auteurs</h3>
+        {isLoading ? <Loader2 className="h-5 w-5 animate-spin text-primary" /> : rows.length === 0 ? (
+          <p className="text-sm text-muted-foreground">Aucun ouvrage du programme auteurs n'est encore publié.</p>
+        ) : (
+          <div className="rounded-xl border overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="bg-muted/50 text-left">
+                <tr>
+                  <th className="p-3">Ouvrage</th><th className="p-3 text-right">Pages admissibles</th>
+                  <th className="p-3 text-right">Lecteurs uniques</th><th className="p-3 text-right">Sessions</th><th className="p-3 text-right">Signalées</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((r) => (
+                  <tr key={r.publication_id} className="border-t">
+                    <td className="p-3"><div className="font-medium">{r.title}</div><div className="text-xs text-muted-foreground">{r.author_name}</div></td>
+                    <td className="p-3 text-right tabular-nums">
+                      {r.eligible_pages}
+                      {Number(r.pages_counted) !== Number(r.eligible_pages) && <span className="text-xs text-muted-foreground"> / {r.pages_counted}</span>}
+                    </td>
+                    <td className="p-3 text-right tabular-nums">{r.unique_readers}</td>
+                    <td className="p-3 text-right tabular-nums">{r.sessions}</td>
+                    <td className="p-3 text-right tabular-nums">{r.flagged_sessions}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      <div>
+        <h3 className="font-serif text-lg font-semibold mb-1">Sessions signalées</h3>
+        <p className="text-xs text-muted-foreground mb-3">
+          Détectées automatiquement : temps déclaré supérieur au temps écoulé, lectures simultanées, rythme anormal, page inexistante.
+          Leurs signaux suivants ne comptent plus. Vous pouvez aussi déclarer non admissibles les pages déjà comptées, avec un motif.
+        </p>
+        {flaggedLoading ? <Loader2 className="h-5 w-5 animate-spin text-primary" /> : flagged.length === 0 ? (
+          <p className="text-sm text-muted-foreground">Aucune session suspecte.</p>
+        ) : (
+          <div className="grid gap-2">
+            {flagged.map((f) => (
+              <div key={f.session_id} className="rounded-xl border bg-card p-3 text-sm flex flex-col sm:flex-row sm:items-center gap-2">
+                <div className="min-w-0 flex-1">
+                  <div className="font-medium break-words">{f.title ?? "—"} · <span className="text-muted-foreground break-all">{f.reader_email ?? "compte supprimé"}</span></div>
+                  <div className="text-xs text-muted-foreground">{fmt(f.started_at)} · {f.platform ?? "?"} · {f.events_count} signal(aux) · {f.eligible_pages} page(s) encore admissible(s)</div>
+                  <div className="text-xs text-destructive">{f.flag_reasons.join(" · ")}</div>
+                </div>
+                {Number(f.eligible_pages) > 0 && (
+                  <Button size="sm" variant="outline" onClick={() => { setTarget(f.session_id); setReason(""); }}>Invalider les pages</Button>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <AlertDialog open={!!target} onOpenChange={(o) => !o && setTarget(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Déclarer ces pages non admissibles ?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Les pages restent enregistrées mais ne compteront pas dans la rémunération. Impossible après la clôture du mois.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <Textarea value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Motif (obligatoire)" rows={3} />
+          <AlertDialogFooter>
+            <AlertDialogCancel>Annuler</AlertDialogCancel>
+            <AlertDialogAction disabled={reason.trim().length < 5 || invalidate.isPending} onClick={(e) => { e.preventDefault(); void run(); }}>
+              Confirmer
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
