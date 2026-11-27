@@ -455,3 +455,137 @@ export function useAdminInvalidateSession() {
     },
   });
 }
+
+/* ------------------------------------------------------------------ rémunérations */
+
+export type MonthPoint = { period: string; pages: number; amount: number | null };
+export type BookStat = {
+  publication_id: string; title: string; eligible_pages: number; pages_this_month: number;
+  unique_readers: number; revenue: number; monthly: { period: string; pages: number }[];
+};
+export type AuthorDashboard = {
+  submitted: number; published: number; eligible_pages_total: number; eligible_pages_month: number;
+  unique_readers: number; month_estimate: number | null; earned_total: number; available: number;
+  paid: number; in_progress: number; books: BookStat[]; monthly: MonthPoint[];
+};
+export type Statement = Tables["monthly_author_statements"]["Row"];
+export type StatementBook = { publication_id: string; title: string; pages_read: number; eligible_pages: number; amount: number };
+export type RevenuePool = Tables["monthly_revenue_pools"]["Row"];
+
+export function useAuthorDashboard(enabled = true) {
+  return useQuery({
+    queryKey: ["author-dashboard"],
+    enabled,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("author_dashboard");
+      if (error) throw error;
+      return data as unknown as AuthorDashboard;
+    },
+  });
+}
+
+export function useMyStatements(enabled = true) {
+  return useQuery({
+    queryKey: ["my-statements"],
+    enabled,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("monthly_author_statements").select("*").eq("status", "closed").order("period", { ascending: false });
+      if (error) throw error;
+      return (data ?? []) as Statement[];
+    },
+  });
+}
+
+export function useMyAdjustments(enabled = true) {
+  return useQuery({
+    queryKey: ["my-adjustments"],
+    enabled,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("author_adjustments").select("*").order("created_at", { ascending: false });
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+}
+
+export function useMyPayments(enabled = true) {
+  return useQuery({
+    queryKey: ["my-author-payments"],
+    enabled,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("author_payments").select("*").order("paid_at", { ascending: false });
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+}
+
+export function useAdminPools() {
+  return useQuery({
+    queryKey: ["admin-pools"],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("monthly_revenue_pools").select("*").order("period", { ascending: false });
+      if (error) throw error;
+      return (data ?? []) as RevenuePool[];
+    },
+  });
+}
+
+export function useAdminStatements(period: string) {
+  return useQuery({
+    queryKey: ["admin-statements", period],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("monthly_author_statements").select("*").eq("period", period).order("amount_earned", { ascending: false });
+      if (error) throw error;
+      return (data ?? []) as Statement[];
+    },
+  });
+}
+
+export function useAdminRoyaltyAction() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ period, action }: { period: string; action: "calculate" | "close" }) => {
+      const { data, error } = await supabase.rpc(action === "close" ? "admin_close_month" : "admin_calculate_month", { _period: period });
+      if (error) throw error;
+      return data as Record<string, unknown>;
+    },
+    onSuccess: (_d, v) => {
+      qc.invalidateQueries({ queryKey: ["admin-pools"] });
+      qc.invalidateQueries({ queryKey: ["admin-statements", v.period] });
+    },
+  });
+}
+
+export type SubscriptionStats = {
+  period: string; active_now: number; new_in_month: number; expired_in_month: number; payments_failed: number;
+  by_plan: Record<string, number>;
+  revenue: { gross: number; fees: number; refunds: number; net: number; by_provider: Record<string, { payments: number; gross: number; fees: number; fee_rate: number }> };
+};
+
+export function useAdminSubscriptionStats(period: string) {
+  return useQuery({
+    queryKey: ["admin-subscription-stats", period],
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("admin_subscription_stats", { _period: period });
+      if (error) throw error;
+      return data as unknown as SubscriptionStats;
+    },
+  });
+}
+
+/** 1 234,50 USD */
+export function formatUSD(n: number | string | null | undefined) {
+  const v = Number(n ?? 0);
+  const [int, dec] = Math.abs(v).toFixed(2).split(".");
+  return `${v < 0 ? "−" : ""}${int.replace(/\B(?=(\d{3})+(?!\d))/g, " ")},${dec} USD`;
+}
+
+const SHORT_MONTHS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
+const MONTHS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
+/** « novembre 2026 » à partir de « 2026-11-01 » */
+export function periodLabel(period: string, short = false) {
+  const [y, m] = period.split("-").map(Number);
+  const name = MONTHS[m - 1] ?? "";
+  return short ? `${SHORT_MONTHS[m - 1] ?? ""} ${String(y).slice(2)}` : `${name} ${y}`;
+}

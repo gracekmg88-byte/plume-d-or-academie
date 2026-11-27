@@ -6,7 +6,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 import {
-  Activity, ArrowLeft, BookOpen, Check, ExternalLink, Eye, Feather, FileText, Loader2, PenLine, Rocket, ScrollText,
+  Activity, ArrowLeft, BookOpen, Calculator, Coins, Download, Lock, Check, ExternalLink, Eye, Feather, FileText, Loader2, PenLine, Rocket, ScrollText,
   Settings2, ShieldAlert, Undo2, Users, X,
 } from "lucide-react";
 import { BACK_TO_DASHBOARD_STATE } from "@/lib/admin-nav";
@@ -29,15 +29,18 @@ import {
   AUTHOR_STATUS, authorErrorMessage, openSubmissionFile, signedSubmissionUrl, SUBMISSION_STATUS,
   useAdminActivateContract, useAdminAuthors, useAdminAuthorSettings, useAdminAuthorSubmissions, useAdminContracts,
   useAdminPublishSubmission, useAdminReviewSubmission, useAdminSaveAuthorSetting, useAdminSaveContractDraft,
+  useAdminPools, useAdminStatements, useAdminRoyaltyAction, useAdminSubscriptionStats, formatUSD, periodLabel,
+  type StatementBook, type Statement,
   useAdminSetAuthorStatus, useAdminReadingOverview, useAdminFlaggedSessions, useAdminInvalidateSession, currentPeriod,
   type AdminAuthorRow, type AdminSubmissionRow, type AuthorContract, type SubmissionStatus,
 } from "@/hooks/useAuthorSpace";
 import { StatusBadge, SubmissionHistory } from "@/components/author/AuthorSubmissionList";
 import { cn } from "@/lib/utils";
+import { downloadStatementPdf } from "@/lib/statement-pdf";
 
 const fmt = (d: string | null | undefined) => (d ? format(new Date(d), "dd/MM/yyyy HH:mm", { locale: fr }) : "—");
 const LANG: Record<string, string> = { fr: "Français", en: "Anglais", ln: "Lingala", sw: "Swahili", kg: "Kikongo", lua: "Tshiluba", autre: "Autre" };
-const TABS = ["ouvrages", "auteurs", "lectures", "contrat", "reglages"] as const;
+const TABS = ["ouvrages", "auteurs", "lectures", "remunerations", "contrat", "reglages"] as const;
 
 export default function AdminAuthorProgram() {
   const { user, isAdmin, loading } = useAuth();
@@ -68,16 +71,18 @@ export default function AdminAuthorProgram() {
       </header>
       <div className="container py-6 sm:py-8">
         <Tabs value={tab} onValueChange={(t) => setParams(t === "ouvrages" ? {} : { onglet: t }, { replace: true })}>
-          <TabsList className="grid w-full grid-cols-5 sm:w-auto sm:inline-grid mb-6 h-auto">
+          <TabsList className="grid w-full grid-cols-3 sm:grid-cols-6 sm:w-auto sm:inline-grid mb-6 h-auto">
             <TabsTrigger value="ouvrages" className="gap-1.5"><BookOpen className="h-4 w-4 hidden sm:block" />Ouvrages</TabsTrigger>
             <TabsTrigger value="auteurs" className="gap-1.5"><Users className="h-4 w-4 hidden sm:block" />Auteurs</TabsTrigger>
             <TabsTrigger value="lectures" className="gap-1.5"><Activity className="h-4 w-4 hidden sm:block" />Lectures</TabsTrigger>
+            <TabsTrigger value="remunerations" className="gap-1.5"><Coins className="h-4 w-4 hidden sm:block" />Rémunérations</TabsTrigger>
             <TabsTrigger value="contrat" className="gap-1.5"><ScrollText className="h-4 w-4 hidden sm:block" />Contrat</TabsTrigger>
             <TabsTrigger value="reglages" className="gap-1.5"><Settings2 className="h-4 w-4 hidden sm:block" />Réglages</TabsTrigger>
           </TabsList>
           <TabsContent value="ouvrages"><SubmissionsTab /></TabsContent>
           <TabsContent value="auteurs"><AuthorsTab /></TabsContent>
           <TabsContent value="lectures"><ReadingsTab /></TabsContent>
+          <TabsContent value="remunerations"><RoyaltiesTab /></TabsContent>
           <TabsContent value="contrat"><ContractTab /></TabsContent>
           <TabsContent value="reglages"><SettingsTab /></TabsContent>
         </Tabs>
@@ -355,7 +360,7 @@ function AuthorsTab() {
                   <li key={w.id} className="flex items-center justify-between gap-2"><span className="truncate">{w.title}</span><StatusBadge status={w.status} /></li>
                 ))}</ul>
               )}
-              <p className="text-xs text-muted-foreground mt-2">Statistiques de lecture, revenus et retraits : disponibles avec le suivi des lectures et le calcul des rémunérations.</p>
+              <p className="text-xs text-muted-foreground mt-2">Lectures : onglet « Lectures ». Revenus et relevés : onglet « Rémunérations ».</p>
             </div>
             {selected.user_id === user?.id ? (
               <p className="text-sm text-muted-foreground">C'est votre propre compte : un autre administrateur doit le valider.</p>
@@ -497,6 +502,194 @@ function ReadingsTab() {
             <AlertDialogCancel>Annuler</AlertDialogCancel>
             <AlertDialogAction disabled={reason.trim().length < 5 || invalidate.isPending} onClick={(e) => { e.preventDefault(); void run(); }}>
               Confirmer
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </div>
+  );
+}
+
+/* =============================================================================== Rémunérations */
+
+const PROVIDERS: Record<string, string> = { opt_gateway: "Mobile money / carte (OPT)", google_play: "Google Play", app_store: "App Store" };
+
+function Figure({ label, value, hint, strong }: { label: string; value: string | number; hint?: string; strong?: boolean }) {
+  return (
+    <div className={cn("rounded-xl border p-4", strong ? "bg-primary/5 border-primary/30" : "bg-card")}>
+      <div className="text-xs text-muted-foreground">{label}</div>
+      <div className="mt-1 text-xl font-bold tabular-nums">{value}</div>
+      {hint && <div className="text-xs text-muted-foreground mt-0.5">{hint}</div>}
+    </div>
+  );
+}
+
+function RoyaltiesTab() {
+  const [period, setPeriod] = useState(shiftPeriod(currentPeriod(), -1));
+  const { data: pools = [] } = useAdminPools();
+  const { data: statements = [], isLoading: stLoading } = useAdminStatements(period);
+  const { data: subs, isLoading: subsLoading } = useAdminSubscriptionStats(period);
+  const action = useAdminRoyaltyAction();
+  const [confirmClose, setConfirmClose] = useState(false);
+  const pool = pools.find((p) => p.period === period);
+  const isCurrent = period === currentPeriod();
+  const closed = pool?.status === "closed";
+  const details = (pool?.details ?? {}) as { rounding_remainder?: number; undistributed_reason?: string | null };
+
+  const run = async (kind: "calculate" | "close") => {
+    try {
+      await action.mutateAsync({ period, action: kind });
+      toast.success(kind === "close" ? `Mois de ${periodLabel(period)} clôturé : relevés envoyés aux auteurs` : "Calcul effectué");
+    } catch (e) { toast.error(authorErrorMessage(e)); }
+    setConfirmClose(false);
+  };
+
+  const download = async (st: Statement) => {
+    try { await downloadStatementPdf(st); } catch { toast.error("Téléchargement impossible"); }
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center gap-2">
+        <Button size="sm" variant="outline" aria-label="Mois précédent" onClick={() => setPeriod(shiftPeriod(period, -1))}>&lsaquo;</Button>
+        <span className="font-medium capitalize min-w-36 text-center">{periodLabel(period)}</span>
+        <Button size="sm" variant="outline" aria-label="Mois suivant" disabled={isCurrent} onClick={() => setPeriod(shiftPeriod(period, 1))}>&rsaquo;</Button>
+        {pool && <Badge className={cn("border-0 ml-1", closed ? "bg-primary/15 text-primary" : "bg-amber-500/10 text-amber-700 dark:text-amber-300")}>{closed ? "Clôturé" : "Calcul provisoire"}</Badge>}
+        {isCurrent && <span className="text-xs text-muted-foreground">Mois en cours : calcul provisoire seulement</span>}
+      </div>
+
+      {/* Abonnements (vraies données de paiement) */}
+      <section className="space-y-3">
+        <h3 className="font-serif text-lg font-semibold">Abonnements</h3>
+        {subsLoading || !subs ? <Loader2 className="h-5 w-5 animate-spin text-primary" /> : (
+          <>
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+              <Figure label="Abonnés actifs (aujourd'hui)" value={subs.active_now} />
+              <Figure label="Nouveaux abonnés du mois" value={subs.new_in_month} />
+              <Figure label="Abonnements expirés du mois" value={subs.expired_in_month} />
+              <Figure label="Paiements échoués du mois" value={subs.payments_failed} />
+            </div>
+            <div className="grid gap-3 lg:grid-cols-2">
+              <div className="rounded-xl border bg-card p-4 text-sm space-y-1.5">
+                <div className="font-medium mb-1">Revenus des abonnements du mois</div>
+                {Object.entries(subs.revenue.by_provider).length === 0 && <div className="text-muted-foreground">Aucun paiement encaissé.</div>}
+                {Object.entries(subs.revenue.by_provider).map(([k, v]) => (
+                  <div key={k} className="flex justify-between gap-2"><span>{PROVIDERS[k] ?? k} · {v.payments} paiement{v.payments > 1 ? "s" : ""}</span><span className="tabular-nums">{formatUSD(v.gross)}</span></div>
+                ))}
+                <div className="flex justify-between gap-2 border-t pt-1.5"><span>Total encaissé</span><span className="tabular-nums font-medium">{formatUSD(subs.revenue.gross)}</span></div>
+              </div>
+              <div className="rounded-xl border bg-card p-4 text-sm space-y-1.5">
+                <div className="font-medium mb-1">Abonnés actifs par formule</div>
+                {Object.entries(subs.by_plan).length === 0 ? <div className="text-muted-foreground">Aucun abonné actif.</div> :
+                  Object.entries(subs.by_plan).map(([k, v]) => <div key={k} className="flex justify-between"><span>{k}</span><span className="tabular-nums">{v}</span></div>)}
+                <Link to="/admin/premium" className="inline-block text-xs underline text-muted-foreground pt-1">Historique des transactions (Premium → Paiements)</Link>
+              </div>
+            </div>
+          </>
+        )}
+      </section>
+
+      {/* Fonds du mois */}
+      <section className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="font-serif text-lg font-semibold">Rémunération des auteurs</h3>
+          {!closed && (
+            <div className="flex flex-wrap gap-2">
+              <Button size="sm" variant="outline" className="gap-1.5" disabled={action.isPending} onClick={() => run("calculate")}>
+                {action.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Calculator className="h-4 w-4" />}{pool ? "Recalculer" : "Calculer"}
+              </Button>
+              {!isCurrent && (
+                <Button size="sm" className="gap-1.5" disabled={action.isPending || !pool} onClick={() => setConfirmClose(true)}>
+                  <Lock className="h-4 w-4" />Clôturer le mois
+                </Button>
+              )}
+            </div>
+          )}
+        </div>
+        {!pool ? (
+          <p className="text-sm text-muted-foreground">Aucun calcul pour ce mois. « Calculer » établit le fonds et des relevés provisoires (modifiables jusqu'à la clôture).</p>
+        ) : (
+          <>
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+              <Figure label="Revenus encaissés" value={formatUSD(pool.gross_revenue)} />
+              <Figure label="Commissions et remboursements" value={formatUSD(Number(pool.channel_fees) + Number(pool.other_deductions))} />
+              <Figure label="Revenus nets admissibles" value={formatUSD(pool.net_eligible_revenue)} strong />
+              <Figure label="Auteurs rémunérés" value={pool.authors_count} />
+              <Figure label={`Fonds des auteurs (${Math.round(Number(pool.author_share_rate) * 100)} %)`} value={formatUSD(pool.author_fund)} strong />
+              <Figure label={`Part KMG (${100 - Math.round(Number(pool.author_share_rate) * 100)} %)`} value={formatUSD(pool.kmg_share)} />
+              <Figure label="Pages lues (total)" value={pool.total_pages_read} />
+              <Figure label="Pages admissibles" value={pool.eligible_pages} />
+            </div>
+            <p className="text-xs text-muted-foreground">
+              {pool.calculated_at && `Calculé le ${fmt(pool.calculated_at)}. `}
+              {pool.closed_at && `Clôturé le ${fmt(pool.closed_at)}. `}
+              {Number(details.rounding_remainder ?? 0) > 0 && `Reliquat d'arrondi non distribué : ${formatUSD(details.rounding_remainder)}. `}
+              {details.undistributed_reason && `${details.undistributed_reason} : fonds non distribué. `}
+              Chaque calcul est inscrit au journal avec les réglages utilisés.
+            </p>
+          </>
+        )}
+
+        {stLoading ? <Loader2 className="h-5 w-5 animate-spin text-primary" /> : statements.length > 0 && (
+          <div className="rounded-xl border overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="bg-muted/50 text-left">
+                <tr><th className="p-3">#</th><th className="p-3">Auteur</th><th className="p-3 text-right">Pages admissibles</th><th className="p-3 text-right">Part</th><th className="p-3 text-right">Rémunération</th><th className="p-3" /></tr>
+              </thead>
+              <tbody>
+                {statements.map((st, i) => {
+                  const books = (Array.isArray(st.books) ? st.books : []) as unknown as StatementBook[];
+                  return (
+                    <tr key={st.id} className="border-t align-top">
+                      <td className="p-3 text-muted-foreground">{i + 1}</td>
+                      <td className="p-3"><div className="font-medium">{st.author_name}</div><div className="text-xs text-muted-foreground">{books.map((b) => `${b.title} (${b.eligible_pages})`).join(" · ")}</div></td>
+                      <td className="p-3 text-right tabular-nums">{st.eligible_pages}</td>
+                      <td className="p-3 text-right tabular-nums">{(Number(st.share_ratio) * 100).toLocaleString("fr-FR", { maximumFractionDigits: 2 })} %</td>
+                      <td className="p-3 text-right tabular-nums font-medium whitespace-nowrap">{formatUSD(st.amount_earned)}</td>
+                      <td className="p-3 text-right">{st.status === "closed" && <Button size="icon" variant="ghost" aria-label="Relevé PDF" onClick={() => download(st)}><Download className="h-4 w-4" /></Button>}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      {pools.length > 0 && (
+        <section className="space-y-2">
+          <h3 className="font-serif text-lg font-semibold">Historique</h3>
+          <div className="rounded-xl border overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="bg-muted/50 text-left"><tr><th className="p-3">Mois</th><th className="p-3 text-right">Revenus nets</th><th className="p-3 text-right">Fonds auteurs</th><th className="p-3 text-right">Pages admissibles</th><th className="p-3">Statut</th></tr></thead>
+              <tbody>{pools.map((p) => (
+                <tr key={p.id} className="border-t cursor-pointer hover:bg-muted/30" onClick={() => setPeriod(p.period)}>
+                  <td className="p-3 capitalize">{periodLabel(p.period)}</td>
+                  <td className="p-3 text-right tabular-nums">{formatUSD(p.net_eligible_revenue)}</td>
+                  <td className="p-3 text-right tabular-nums">{formatUSD(p.author_fund)}</td>
+                  <td className="p-3 text-right tabular-nums">{p.eligible_pages}</td>
+                  <td className="p-3">{p.status === "closed" ? "Clôturé" : "Provisoire"}</td>
+                </tr>
+              ))}</tbody>
+            </table>
+          </div>
+        </section>
+      )}
+
+      <AlertDialog open={confirmClose} onOpenChange={setConfirmClose}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Clôturer {periodLabel(period)} ?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Le mois est recalculé une dernière fois sur les données actuelles, puis figé : les relevés ne pourront plus
+              être modifiés (une correction passera par un ajustement motivé). Les montants deviennent disponibles au
+              retrait et chaque auteur reçoit une notification.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Annuler</AlertDialogCancel>
+            <AlertDialogAction onClick={(e) => { e.preventDefault(); void run("close"); }} disabled={action.isPending}>
+              {action.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Clôturer
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

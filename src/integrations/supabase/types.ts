@@ -1957,6 +1957,10 @@ export type Database = {
           unique_readers: number
         }[]
       }
+      admin_calculate_month: { Args: { _period: string }; Returns: Json }
+      admin_close_month: { Args: { _period: string }; Returns: Json }
+      admin_subscription_stats: { Args: { _period?: string }; Returns: Json }
+      author_dashboard: { Args: never; Returns: Json }
       author_program_settings: { Args: never; Returns: Json }
       reading_record_page: {
         Args: { _active: boolean; _page: number; _seq: number; _session_id: string; _visible_ms: number }

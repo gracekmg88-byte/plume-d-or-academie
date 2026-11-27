@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { BookCheck, BookOpen, Clock, Feather, Loader2, PenLine, Plus, UserRound } from "lucide-react";
+import { Clock, Feather, Loader2, Plus, UserRound } from "lucide-react";
 import { Layout } from "@/components/layout/Layout";
 import { SEO } from "@/components/seo/SEO";
 import { Badge } from "@/components/ui/badge";
@@ -14,20 +14,11 @@ import {
 import { AuthorProfileForm } from "@/components/author/AuthorProfileForm";
 import { AuthorSubmissionList } from "@/components/author/AuthorSubmissionList";
 import { SubmissionEditor } from "@/components/author/SubmissionEditor";
+import { AuthorDashboardPanel, AuthorEarningsPanel } from "@/components/author/AuthorStats";
 import { cn } from "@/lib/utils";
 
-const TABS = ["tableau", "ouvrages", "profil"] as const;
+const TABS = ["tableau", "ouvrages", "revenus", "profil"] as const;
 type Tab = (typeof TABS)[number];
-
-function Stat({ icon: Icon, label, value, hint }: { icon: typeof BookOpen; label: string; value: string | number; hint?: string }) {
-  return (
-    <div className="rounded-xl border bg-card p-4">
-      <div className="flex items-center gap-2 text-sm text-muted-foreground"><Icon className="h-4 w-4" />{label}</div>
-      <div className="mt-1 text-2xl font-bold">{value}</div>
-      {hint && <div className="text-xs text-muted-foreground mt-0.5">{hint}</div>}
-    </div>
-  );
-}
 
 export default function EspaceAuteur() {
   const { user, loading } = useAuth();
@@ -138,8 +129,6 @@ export default function EspaceAuteur() {
   }
 
   // ------------------------------------------------------------ auteur validé
-  const sent = submissions.filter((s) => s.status !== "draft");
-  const published = submissions.filter((s) => s.status === "published");
   const inProgress = submissions.filter((s) => ["submitted", "under_review", "approved"].includes(s.status));
   const toFix = submissions.filter((s) => s.status === "changes_requested");
 
@@ -156,46 +145,35 @@ export default function EspaceAuteur() {
         ) : (
           <Tabs value={tab} onValueChange={setTab}>
             <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between mb-6">
-              <TabsList className="grid w-full grid-cols-3 sm:w-auto">
-                <TabsTrigger value="tableau">Tableau de bord</TabsTrigger>
-                <TabsTrigger value="ouvrages">Mes ouvrages</TabsTrigger>
-                <TabsTrigger value="profil">Profil</TabsTrigger>
+              <TabsList className="grid w-full grid-cols-4 sm:w-auto h-auto">
+                <TabsTrigger value="tableau" className="px-2">Tableau<span className="hidden sm:inline">&nbsp;de bord</span></TabsTrigger>
+                <TabsTrigger value="ouvrages" className="px-2">Ouvrages</TabsTrigger>
+                <TabsTrigger value="revenus" className="px-2">Revenus</TabsTrigger>
+                <TabsTrigger value="profil" className="px-2">Profil</TabsTrigger>
               </TabsList>
               <Button onClick={() => setEditing("new")} className="gap-2"><Plus className="h-4 w-4" /> Soumettre un ouvrage</Button>
             </div>
 
             <TabsContent value="tableau" className="space-y-6">
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-                <Stat icon={BookOpen} label="Ouvrages soumis" value={subsLoading ? "…" : sent.length} />
-                <Stat icon={BookCheck} label="Ouvrages publiés" value={subsLoading ? "…" : published.length} />
-                <Stat icon={Clock} label="En vérification" value={subsLoading ? "…" : inProgress.length} />
-                <Stat icon={PenLine} label="Corrections à faire" value={subsLoading ? "…" : toFix.length} />
-              </div>
               {toFix.length > 0 && (
                 <div className="rounded-xl border border-orange-500/30 bg-orange-500/5 p-4 text-sm flex flex-col sm:flex-row sm:items-center gap-3 justify-between">
                   <span>L'équipe KMG demande des corrections sur {toFix.length} ouvrage{toFix.length > 1 ? "s" : ""}.</span>
                   <Button size="sm" variant="outline" onClick={() => setEditing(toFix[0])}>Voir les corrections</Button>
                 </div>
               )}
-              <Card>
-                <CardHeader>
-                  <CardTitle className="font-serif text-xl">Lectures et revenus</CardTitle>
-                  <CardDescription>
-                    Vos statistiques de lecture (pages réellement lues, lecteurs uniques) et vos revenus apparaîtront ici
-                    dès qu'un de vos ouvrages sera publié et lu par des abonnés.
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className="text-sm text-muted-foreground space-y-2">
-                  <p>
-                    Chaque mois, {Math.round(Number(settings?.royalty_author_share ?? "0.4") * 100)} % des revenus nets des abonnements
-                    sont répartis entre les auteurs, au prorata des pages admissibles lues dans leurs ouvrages.
-                  </p>
-                  <p>
-                    Une page compte lorsqu'elle reste affichée au moins {settings?.reading_min_visible_seconds ?? "20"} secondes
-                    pendant une lecture active, une seule fois par lecteur et par mois.
-                  </p>
-                </CardContent>
-              </Card>
+              {inProgress.length > 0 && (
+                <p className="text-sm text-muted-foreground">{inProgress.length} ouvrage{inProgress.length > 1 ? "s" : ""} en cours de vérification ou en attente de publication.</p>
+              )}
+              <AuthorDashboardPanel />
+              <p className="text-xs text-muted-foreground">
+                Chaque mois, {Math.round(Number(settings?.royalty_author_share ?? "0.4") * 100)} % des revenus nets des abonnements sont répartis
+                entre les auteurs, au prorata des pages admissibles lues. Une page compte lorsqu'elle reste affichée au moins
+                {" "}{settings?.reading_min_visible_seconds ?? "20"} secondes pendant une lecture active, une seule fois par lecteur et par mois.
+              </p>
+            </TabsContent>
+
+            <TabsContent value="revenus">
+              <AuthorEarningsPanel />
             </TabsContent>
 
             <TabsContent value="ouvrages">
