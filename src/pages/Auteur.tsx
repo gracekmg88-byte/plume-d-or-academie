@@ -14,7 +14,7 @@ import { useAuthorProfile } from "@/hooks/useAuthorProfiles";
 export default function Auteur() {
   const { slug } = useParams<{ slug: string }>();
   const { data, isLoading } = useAuthorPublications(slug);
-  const { data: profile } = useAuthorProfile(slug);
+  const { data: profile, isLoading: profileLoading } = useAuthorProfile(slug);
 
   const authorName = useMemo(() => {
     if (data && data.length > 0) return data[0].author;
@@ -39,7 +39,10 @@ export default function Auteur() {
         image={seoPage?.image}
         keywords={[authorName, "auteur", "publications", "KMG Bibliothèque"]}
         jsonLd={seoPage?.jsonLd}
-        noindex={(!isLoading && !seoPage) || !!seoPage?.noindex}
+        // « noindex » décidé seulement quand les publications ET la fiche (biographie) sont chargées :
+        // sinon, pendant le chargement de la biographie, un auteur à une publication semblait « vide »
+        // et Google, qui exécute la page, voyait un noindex qui n'aurait pas dû être là.
+        noindex={!isLoading && !profileLoading && (!seoPage || !!seoPage.noindex)}
       />
       <div className="container py-8 md:py-12">
         <Breadcrumb
