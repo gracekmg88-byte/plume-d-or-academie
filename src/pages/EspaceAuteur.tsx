@@ -15,6 +15,7 @@ import { AuthorProfileForm } from "@/components/author/AuthorProfileForm";
 import { AuthorSubmissionList } from "@/components/author/AuthorSubmissionList";
 import { SubmissionEditor } from "@/components/author/SubmissionEditor";
 import { AuthorDashboardPanel, AuthorEarningsPanel } from "@/components/author/AuthorStats";
+import { WithdrawalPanel } from "@/components/author/WithdrawalPanel";
 import { cn } from "@/lib/utils";
 
 const TABS = ["tableau", "ouvrages", "revenus", "profil"] as const;
@@ -173,7 +174,7 @@ export default function EspaceAuteur() {
             </TabsContent>
 
             <TabsContent value="revenus">
-              <AuthorEarningsPanel />
+              <AuthorEarningsPanel withdrawals={<WithdrawalPanel profile={profile} />} />
             </TabsContent>
 
             <TabsContent value="ouvrages">

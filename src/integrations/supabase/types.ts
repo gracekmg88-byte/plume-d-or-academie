@@ -1961,6 +1961,11 @@ export type Database = {
       admin_close_month: { Args: { _period: string }; Returns: Json }
       admin_subscription_stats: { Args: { _period?: string }; Returns: Json }
       author_dashboard: { Args: never; Returns: Json }
+      admin_record_author_payment: {
+        Args: { _method: string; _note?: string | null; _paid_at?: string; _transaction_reference: string; _withdrawal_id: string }
+        Returns: string
+      }
+      admin_withdrawals: { Args: never; Returns: Json }
       author_program_settings: { Args: never; Returns: Json }
       reading_record_page: {
         Args: { _active: boolean; _page: number; _seq: number; _session_id: string; _visible_ms: number }

@@ -1,18 +1,19 @@
 // Administration du programme auteurs (intégrée à l'administration existante) :
 // ouvrages soumis (vérification, corrections, refus, approbation, publication), comptes auteurs,
 // contrat de distribution (versions) et réglages du programme.
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 import {
-  Activity, ArrowLeft, BookOpen, Calculator, Coins, Download, Lock, Check, ExternalLink, Eye, Feather, FileText, Loader2, PenLine, Rocket, ScrollText,
+  Activity, ArrowLeft, BookOpen, Calculator, Coins, Download, Lock, Wallet, Banknote, Check, ExternalLink, Eye, Feather, FileText, Loader2, PenLine, Rocket, ScrollText,
   Settings2, ShieldAlert, Undo2, Users, X,
 } from "lucide-react";
 import { BACK_TO_DASHBOARD_STATE } from "@/lib/admin-nav";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Switch } from "@/components/ui/switch";
@@ -31,6 +32,8 @@ import {
   useAdminPublishSubmission, useAdminReviewSubmission, useAdminSaveAuthorSetting, useAdminSaveContractDraft,
   useAdminPools, useAdminStatements, useAdminRoyaltyAction, useAdminSubscriptionStats, formatUSD, periodLabel,
   type StatementBook, type Statement,
+  useAdminWithdrawals, useAdminWithdrawalStatus, useAdminRecordPayment, useAdminAuthorBalance,
+  WITHDRAWAL_STATUS, PAYOUT_METHODS, type AdminWithdrawalRow,
   useAdminSetAuthorStatus, useAdminReadingOverview, useAdminFlaggedSessions, useAdminInvalidateSession, currentPeriod,
   type AdminAuthorRow, type AdminSubmissionRow, type AuthorContract, type SubmissionStatus,
 } from "@/hooks/useAuthorSpace";
@@ -40,7 +43,7 @@ import { downloadStatementPdf } from "@/lib/statement-pdf";
 
 const fmt = (d: string | null | undefined) => (d ? format(new Date(d), "dd/MM/yyyy HH:mm", { locale: fr }) : "—");
 const LANG: Record<string, string> = { fr: "Français", en: "Anglais", ln: "Lingala", sw: "Swahili", kg: "Kikongo", lua: "Tshiluba", autre: "Autre" };
-const TABS = ["ouvrages", "auteurs", "lectures", "remunerations", "contrat", "reglages"] as const;
+const TABS = ["ouvrages", "auteurs", "lectures", "remunerations", "retraits", "contrat", "reglages"] as const;
 
 export default function AdminAuthorProgram() {
   const { user, isAdmin, loading } = useAuth();
@@ -71,11 +74,12 @@ export default function AdminAuthorProgram() {
       </header>
       <div className="container py-6 sm:py-8">
         <Tabs value={tab} onValueChange={(t) => setParams(t === "ouvrages" ? {} : { onglet: t }, { replace: true })}>
-          <TabsList className="grid w-full grid-cols-3 sm:grid-cols-6 sm:w-auto sm:inline-grid mb-6 h-auto">
+          <TabsList className="grid w-full grid-cols-4 sm:grid-cols-7 sm:w-auto sm:inline-grid mb-6 h-auto">
             <TabsTrigger value="ouvrages" className="gap-1.5"><BookOpen className="h-4 w-4 hidden sm:block" />Ouvrages</TabsTrigger>
             <TabsTrigger value="auteurs" className="gap-1.5"><Users className="h-4 w-4 hidden sm:block" />Auteurs</TabsTrigger>
             <TabsTrigger value="lectures" className="gap-1.5"><Activity className="h-4 w-4 hidden sm:block" />Lectures</TabsTrigger>
             <TabsTrigger value="remunerations" className="gap-1.5"><Coins className="h-4 w-4 hidden sm:block" />Rémunérations</TabsTrigger>
+            <TabsTrigger value="retraits" className="gap-1.5"><Wallet className="h-4 w-4 hidden sm:block" />Retraits</TabsTrigger>
             <TabsTrigger value="contrat" className="gap-1.5"><ScrollText className="h-4 w-4 hidden sm:block" />Contrat</TabsTrigger>
             <TabsTrigger value="reglages" className="gap-1.5"><Settings2 className="h-4 w-4 hidden sm:block" />Réglages</TabsTrigger>
           </TabsList>
@@ -83,6 +87,7 @@ export default function AdminAuthorProgram() {
           <TabsContent value="auteurs"><AuthorsTab /></TabsContent>
           <TabsContent value="lectures"><ReadingsTab /></TabsContent>
           <TabsContent value="remunerations"><RoyaltiesTab /></TabsContent>
+          <TabsContent value="retraits"><WithdrawalsTab /></TabsContent>
           <TabsContent value="contrat"><ContractTab /></TabsContent>
           <TabsContent value="reglages"><SettingsTab /></TabsContent>
         </Tabs>
@@ -360,7 +365,8 @@ function AuthorsTab() {
                   <li key={w.id} className="flex items-center justify-between gap-2"><span className="truncate">{w.title}</span><StatusBadge status={w.status} /></li>
                 ))}</ul>
               )}
-              <p className="text-xs text-muted-foreground mt-2">Lectures : onglet « Lectures ». Revenus et relevés : onglet « Rémunérations ».</p>
+              <AuthorBalanceLine authorProfileId={selected.id} />
+              <p className="text-xs text-muted-foreground mt-2">Lectures : onglet « Lectures ». Revenus et relevés : onglet « Rémunérations ». Demandes : onglet « Retraits ».</p>
             </div>
             {selected.user_id === user?.id ? (
               <p className="text-sm text-muted-foreground">C'est votre propre compte : un autre administrateur doit le valider.</p>
@@ -695,6 +701,145 @@ function RoyaltiesTab() {
         </AlertDialogContent>
       </AlertDialog>
     </div>
+  );
+}
+
+/* =============================================================================== Retraits */
+
+function AuthorBalanceLine({ authorProfileId }: { authorProfileId: string }) {
+  const { data: b } = useAdminAuthorBalance(authorProfileId);
+  if (!b) return null;
+  return (
+    <div className="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+      <div className="rounded-lg border p-2"><div className="text-muted-foreground">Revenus</div><div className="font-semibold tabular-nums">{formatUSD(Number(b.earned) + Number(b.adjustments))}</div></div>
+      <div className="rounded-lg border p-2"><div className="text-muted-foreground">Disponible</div><div className="font-semibold tabular-nums">{formatUSD(b.available)}</div></div>
+      <div className="rounded-lg border p-2"><div className="text-muted-foreground">En cours</div><div className="font-semibold tabular-nums">{formatUSD(b.in_progress)}</div></div>
+      <div className="rounded-lg border p-2"><div className="text-muted-foreground">Payé</div><div className="font-semibold tabular-nums">{formatUSD(b.paid)}</div></div>
+    </div>
+  );
+}
+
+const DETAIL_LABELS: Record<string, string> = { phone: "Numéro", bank: "Banque", account: "Compte / IBAN", swift: "SWIFT/BIC", details: "Coordonnées" };
+
+function WithdrawalsTab() {
+  const { data = [], isLoading } = useAdminWithdrawals();
+  const [filter, setFilter] = useState<"todo" | "paid" | "rejected" | "all">("todo");
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const list = data.filter((w) => filter === "all" || (filter === "todo" ? ["pending", "processing", "approved"].includes(w.status) : w.status === filter));
+  const selected = data.find((w) => w.id === selectedId) ?? null;
+  const counts = { todo: data.filter((w) => ["pending", "processing", "approved"].includes(w.status)).length };
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap gap-2">
+        {([["todo", `À traiter${counts.todo ? ` ${counts.todo}` : ""}`], ["paid", "Payés"], ["rejected", "Rejetés"], ["all", "Tous"]] as const).map(([k, l]) => (
+          <Button key={k} size="sm" variant={filter === k ? "default" : "outline"} onClick={() => setFilter(k)}>{l}</Button>
+        ))}
+      </div>
+      {isLoading ? <div className="py-10 flex justify-center"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div> : list.length === 0 ? (
+        <div className="rounded-xl border border-dashed p-10 text-center text-muted-foreground">Aucune demande dans cette liste.</div>
+      ) : (
+        <div className="grid gap-2">
+          {list.map((w) => {
+            const st = WITHDRAWAL_STATUS[w.status];
+            return (
+              <button key={w.id} onClick={() => setSelectedId(w.id)} className="text-left rounded-xl border bg-card p-4 hover:shadow-elegant transition-shadow flex flex-col sm:flex-row sm:items-center gap-2">
+                <div className="min-w-0 flex-1">
+                  <div className="font-semibold tabular-nums">{formatUSD(w.amount)} · {w.pen_name}</div>
+                  <div className="text-xs text-muted-foreground"><span className="font-mono">{w.reference}</span> · {PAYOUT_METHODS[w.method] ?? w.method} · demandé le {fmt(w.created_at)}</div>
+                </div>
+                <Badge className={cn("border-0 w-fit", st.className)}>{st.label}</Badge>
+              </button>
+            );
+          })}
+        </div>
+      )}
+      {selected && <WithdrawalDialog w={selected} onClose={() => setSelectedId(null)} />}
+    </div>
+  );
+}
+
+function WithdrawalDialog({ w, onClose }: { w: AdminWithdrawalRow; onClose: () => void }) {
+  const setStatus = useAdminWithdrawalStatus();
+  const record = useAdminRecordPayment();
+  const [mode, setMode] = useState<"reject" | "pay" | null>(null);
+  const [note, setNote] = useState("");
+  const [pay, setPay] = useState({ method: PAYOUT_METHODS[w.method] ?? w.method, reference: "", paidAt: new Date().toISOString().slice(0, 10), confirmed: false });
+  const st = WITHDRAWAL_STATUS[w.status];
+
+  const change = async (status: "processing" | "approved" | "rejected") => {
+    try {
+      await setStatus.mutateAsync({ id: w.id, status, note: status === "rejected" ? note : undefined });
+      toast.success(`Demande ${w.reference} : ${WITHDRAWAL_STATUS[status].label}`);
+      setMode(null);
+    } catch (e) { toast.error(authorErrorMessage(e)); }
+  };
+  const savePayment = async () => {
+    try {
+      await record.mutateAsync({ id: w.id, method: pay.method, reference: pay.reference, paidAt: `${pay.paidAt}T12:00:00`, note });
+      toast.success("Paiement enregistré : l'auteur est notifié");
+      setMode(null);
+    } catch (e) { toast.error(authorErrorMessage(e)); }
+  };
+
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-xl max-h-[92dvh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle className="font-serif text-xl">Retrait de {formatUSD(w.amount)}</DialogTitle>
+          <DialogDescription className="flex flex-wrap items-center gap-2"><span className="font-mono">{w.reference}</span><Badge className={cn("border-0", st.className)}>{st.label}</Badge></DialogDescription>
+        </DialogHeader>
+        <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 text-sm">
+          <dt className="text-muted-foreground">Auteur</dt><dd>{w.pen_name}{w.legal_name && ` (${w.legal_name})`}</dd>
+          <dt className="text-muted-foreground">E-mail</dt><dd className="break-all">{w.email ?? "—"}</dd>
+          <dt className="text-muted-foreground">Moyen</dt><dd>{PAYOUT_METHODS[w.method] ?? w.method}</dd>
+          <dt className="text-muted-foreground">Bénéficiaire</dt><dd>{w.beneficiary_name}</dd>
+          {Object.entries(w.payment_details ?? {}).map(([k, v]) => (<Fragment key={k}><dt className="text-muted-foreground">{DETAIL_LABELS[k] ?? k}</dt><dd className="font-mono break-all">{v}</dd></Fragment>))}
+          <dt className="text-muted-foreground">Demandé le</dt><dd>{fmt(w.created_at)}</dd>
+          {w.paid_at && <><dt className="text-muted-foreground">Payé le</dt><dd>{fmt(w.paid_at)} · {w.payment_method} · réf. <span className="font-mono">{w.payment_reference}</span></dd></>}
+          {w.admin_note && <><dt className="text-muted-foreground">Observation</dt><dd className="whitespace-pre-line">{w.admin_note}</dd></>}
+        </dl>
+        <div className="rounded-lg bg-muted/50 p-3 text-sm grid grid-cols-3 gap-2">
+          <div><div className="text-xs text-muted-foreground">Solde disponible</div><div className="font-semibold tabular-nums">{formatUSD(w.available)}</div></div>
+          <div><div className="text-xs text-muted-foreground">En cours (dont celle-ci)</div><div className="font-semibold tabular-nums">{formatUSD(w.in_progress)}</div></div>
+          <div><div className="text-xs text-muted-foreground">Déjà payé</div><div className="font-semibold tabular-nums">{formatUSD(w.paid_total)}</div></div>
+        </div>
+
+        {mode === "reject" && (
+          <div className="space-y-2 rounded-lg border p-3">
+            <Label>Motif du rejet (visible par l'auteur) *</Label>
+            <Textarea value={note} onChange={(e) => setNote(e.target.value)} rows={3} maxLength={4000} />
+            <div className="flex justify-end gap-2"><Button variant="ghost" onClick={() => setMode(null)}>Annuler</Button>
+              <Button className="bg-destructive hover:bg-destructive/90" disabled={!note.trim() || setStatus.isPending} onClick={() => change("rejected")}>Rejeter la demande</Button></div>
+          </div>
+        )}
+        {mode === "pay" && (
+          <div className="space-y-3 rounded-lg border p-3">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1.5"><Label>Moyen utilisé *</Label><Input value={pay.method} onChange={(e) => setPay({ ...pay, method: e.target.value })} maxLength={60} /></div>
+              <div className="space-y-1.5"><Label>Date du paiement *</Label><Input type="date" value={pay.paidAt} max={new Date().toISOString().slice(0, 10)} onChange={(e) => setPay({ ...pay, paidAt: e.target.value })} /></div>
+              <div className="space-y-1.5 sm:col-span-2"><Label>Référence de la transaction *</Label><Input value={pay.reference} onChange={(e) => setPay({ ...pay, reference: e.target.value })} maxLength={200} placeholder="Ex. code de confirmation M-Pesa" /></div>
+              <div className="space-y-1.5 sm:col-span-2"><Label>Observation</Label><Textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} maxLength={4000} /></div>
+            </div>
+            <label className="flex items-start gap-2 text-sm cursor-pointer">
+              <Checkbox checked={pay.confirmed} onCheckedChange={(v) => setPay({ ...pay, confirmed: v === true })} className="mt-0.5" />
+              <span>Je confirme que le paiement de {formatUSD(w.amount)} a réellement été effectué.</span>
+            </label>
+            <div className="flex justify-end gap-2"><Button variant="ghost" onClick={() => setMode(null)}>Annuler</Button>
+              <Button disabled={!pay.confirmed || pay.reference.trim().length < 3 || !pay.method.trim() || record.isPending} onClick={savePayment}>
+                {record.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Enregistrer le paiement</Button></div>
+          </div>
+        )}
+        {!mode && ["pending", "processing", "approved"].includes(w.status) && (
+          <DialogFooter className="flex-col sm:flex-row gap-2 sm:justify-start sm:flex-wrap">
+            {w.status === "pending" && <Button variant="outline" disabled={setStatus.isPending} onClick={() => change("processing")}>Passer en traitement</Button>}
+            {w.status !== "approved" && <Button disabled={setStatus.isPending} onClick={() => change("approved")} className="gap-1.5"><Check className="h-4 w-4" />Approuver</Button>}
+            {w.status === "approved" && <Button onClick={() => setMode("pay")} className="gap-1.5"><Banknote className="h-4 w-4" />Enregistrer le paiement effectué</Button>}
+            <Button variant="outline" onClick={() => { setNote(""); setMode("reject"); }} className="gap-1.5"><X className="h-4 w-4" />Rejeter</Button>
+          </DialogFooter>
+        )}
+      </DialogContent>
+    </Dialog>
   );
 }
 

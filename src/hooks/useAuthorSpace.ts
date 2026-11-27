@@ -589,3 +589,106 @@ export function periodLabel(period: string, short = false) {
   const name = MONTHS[m - 1] ?? "";
   return short ? `${SHORT_MONTHS[m - 1] ?? ""} ${String(y).slice(2)}` : `${name} ${y}`;
 }
+
+/* ------------------------------------------------------------------ retraits et paiements */
+
+export type Withdrawal = Tables["withdrawal_requests"]["Row"];
+export type WithdrawalStatus = "pending" | "processing" | "approved" | "paid" | "rejected";
+export const WITHDRAWAL_STATUS: Record<WithdrawalStatus, { label: string; className: string }> = {
+  pending: { label: "En attente", className: "bg-amber-500/10 text-amber-700 dark:text-amber-300" },
+  processing: { label: "En cours de traitement", className: "bg-blue-500/10 text-blue-700 dark:text-blue-300" },
+  approved: { label: "Approuvé", className: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300" },
+  paid: { label: "Payé", className: "bg-primary/15 text-primary" },
+  rejected: { label: "Rejeté", className: "bg-destructive/10 text-destructive" },
+};
+export const PAYOUT_METHODS: Record<string, string> = {
+  mpesa: "M-Pesa", airtel_money: "Airtel Money", orange_money: "Orange Money", bank_transfer: "Virement bancaire", other: "Autre",
+};
+
+export function useMyWithdrawals(enabled = true) {
+  return useQuery({
+    queryKey: ["my-withdrawals"],
+    enabled,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("withdrawal_requests").select("*").order("created_at", { ascending: false });
+      if (error) throw error;
+      return (data ?? []) as Withdrawal[];
+    },
+  });
+}
+
+export function useRequestWithdrawal() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (w: { authorProfileId: string; amount: number; method: string; beneficiary_name: string; payment_details: Record<string, string> }) => {
+      const { error } = await supabase.from("withdrawal_requests").insert({
+        author_profile_id: w.authorProfileId, amount: w.amount, method: w.method,
+        beneficiary_name: w.beneficiary_name, payment_details: w.payment_details,
+        reference: "", // attribuée par la base (RET-AAAA-NNNNN)
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["my-withdrawals"] });
+      qc.invalidateQueries({ queryKey: ["author-dashboard"] });
+    },
+  });
+}
+
+export type AdminWithdrawalRow = {
+  id: string; reference: string; author_profile_id: string; pen_name: string; legal_name: string | null; email: string | null;
+  amount: number; method: string; beneficiary_name: string; payment_details: Record<string, string>; status: WithdrawalStatus;
+  admin_note: string | null; created_at: string; reviewed_at: string | null; available: number; in_progress: number; paid_total: number;
+  payment_reference: string | null; payment_method: string | null; paid_at: string | null;
+};
+
+export function useAdminWithdrawals() {
+  return useQuery({
+    queryKey: ["admin-withdrawals"],
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("admin_withdrawals");
+      if (error) throw error;
+      return (data ?? []) as unknown as AdminWithdrawalRow[];
+    },
+  });
+}
+
+export function useAdminWithdrawalStatus() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, status, note }: { id: string; status: "processing" | "approved" | "rejected"; note?: string }) => {
+      const patch: Tables["withdrawal_requests"]["Update"] = { status };
+      if (note?.trim()) patch.admin_note = note.trim();
+      const { data, error } = await supabase.from("withdrawal_requests").update(patch).eq("id", id).select("id");
+      if (error) throw error;
+      if (!data?.length) throw new Error("Demande introuvable ou déjà traitée.");
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["admin-withdrawals"] }),
+  });
+}
+
+export function useAdminRecordPayment() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (p: { id: string; method: string; reference: string; paidAt: string; note?: string }) => {
+      const { error } = await supabase.rpc("admin_record_author_payment", {
+        _withdrawal_id: p.id, _method: p.method, _transaction_reference: p.reference,
+        _paid_at: new Date(p.paidAt).toISOString(), _note: p.note?.trim() || null,
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["admin-withdrawals"] }),
+  });
+}
+
+export function useAdminAuthorBalance(authorProfileId: string | null) {
+  return useQuery({
+    queryKey: ["admin-author-balance", authorProfileId],
+    enabled: !!authorProfileId,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("author_balance", { _author_profile_id: authorProfileId! });
+      if (error) throw error;
+      return data?.[0] ?? null;
+    },
+  });
+}
