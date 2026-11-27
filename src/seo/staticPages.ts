@@ -93,6 +93,20 @@ export const STATIC_PAGES: Record<string, StaticDef> = {
     ],
     schemaType: "WebPage",
   },
+  "/guide-auteur": {
+    title: "Publier son livre chez KMG Bibliothèque — Guide de l'auteur",
+    description:
+      "Guide de l'auteur KMG Bibliothèque : comment publier votre ouvrage étape par étape, frais de publication, relecture, certificat de publication et revenus calculés selon les pages lues.",
+    h1: "Publier votre ouvrage chez KMG Bibliothèque",
+    paragraphs: [
+      "1. Créez votre compte gratuit sur KMG Bibliothèque. 2. Demandez le statut d'auteur dans l'Espace Auteur. 3. Préparez votre ouvrage : PDF complet et définitif, couverture, résumé, biographie, catégorie, langue, nombre de pages et mots-clés. 4. Soumettez l'ouvrage et acceptez le contrat de distribution numérique : vous restez l'auteur et le propriétaire de vos droits ; un numéro de référence vous est attribué.",
+      "5. Payez les frais de publication : avant toute publication, l'auteur règle des frais fixés par un membre de l'administration selon le volume de l'ouvrage. Ces frais rémunèrent la relecture et la vérification du document avant sa mise en ligne et permettent de préparer le certificat de publication. L'ouvrage n'est publié qu'après confirmation du paiement.",
+      "6. Relecture et vérification par l'équipe KMG, avec corrections éventuelles. 7. Publication dans le catalogue KMG Bibliothèque. 8. Remise du certificat de publication, vérifiable en ligne par son numéro ou son QR code. 9. Suivi des pages lues et des revenus dans le tableau de bord de l'auteur.",
+      "Revenus : chaque mois, 40 % des revenus nets des abonnements sont réservés aux auteurs et répartis selon le nombre de pages réellement lues dans leurs ouvrages. Exemple : 5 000 USD de revenus nets donnent un fonds de 2 000 USD ; un auteur dont les ouvrages représentent 10 % des pages lues reçoit 200 USD. Relevé mensuel en PDF, retrait dès 10 USD par mobile money ou virement bancaire.",
+      CONTACT_LINE,
+    ],
+    schemaType: "WebPage",
+  },
   "/verification": {
     title: "Vérification de certificat — KMG Bibliothèque",
     description: "Vérifiez l'authenticité d'une publication certifiée par KMG Bibliothèque via son numéro ou QR code.",

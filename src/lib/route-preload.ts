@@ -21,6 +21,7 @@ export const loadAdminSubmissionsPage = () => import("@/pages/admin/AdminSubmiss
 export const loadDepotMemoirePage = () => import("@/pages/DepotMemoire");
 export const loadChatPage = () => import("@/pages/Chat");
 export const loadEspaceAuteurPage = () => import("@/pages/EspaceAuteur");
+export const loadGuideAuteurPage = () => import("@/pages/GuideAuteur");
 export const loadAdminAuthorProgramPage = () => import("@/pages/admin/AdminAuthorProgram");
 
 export const loadNotFoundPage = () => import("@/pages/NotFound");
@@ -110,6 +111,7 @@ const PREFIX_LOADERS: Array<[string, () => Promise<unknown>]> = [
   ["/admin", loadAdminLoginPage],
   ["/depot-memoire", loadDepotMemoirePage],
   ["/espace-auteur", loadEspaceAuteurPage],
+  ["/guide-auteur", loadGuideAuteurPage],
   ["/chat", loadChatPage],
   
   ["/verify/", loadVerifyCertificatePage],
