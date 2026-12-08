@@ -163,9 +163,14 @@ export default function DepotMemoire() {
       console.warn("Compression failed, uploading original:", err);
     }
 
-    const fileName = `submissions/${user.id}/covers/${Date.now()}-${optimizedFile.name}`;
-    // Nom unique (horodatage) : le navigateur peut garder la couverture 1 an.
-    const { error } = await supabase.storage.from("publications").upload(fileName, optimizedFile, { cacheControl: "31536000" });
+    // Même espace privé que le PDF (le dossier public « publications » est
+    // réservé aux administrateurs) ; la couverture est copiée dans la
+    // bibliothèque au moment où l'administration approuve le dépôt.
+    const ext = optimizedFile.type === "image/webp" ? "webp" : optimizedFile.type === "image/png" ? "png" : "jpg";
+    const fileName = `${user.id}/covers/${Date.now()}.${ext}`;
+    const { error } = await supabase.storage.from("submissions").upload(fileName, optimizedFile, {
+      contentType: optimizedFile.type || undefined,
+    });
 
     if (error) {
       toast.error("Erreur lors du téléversement de la couverture.");
@@ -173,8 +178,8 @@ export default function DepotMemoire() {
       return;
     }
 
-    const { data: urlData } = supabase.storage.from("publications").getPublicUrl(fileName);
-    setCoverUrl(urlData.publicUrl);
+    // Chemin dans l'espace privé (pas une adresse publique), comme pour le PDF.
+    setCoverUrl(fileName);
     setCoverPreview(URL.createObjectURL(file));
     setCoverUploading(false);
     toast.success("Page de couverture téléversée !");

@@ -13,6 +13,7 @@ export interface Submission {
   description: string | null;
   category: string;
   file_url: string | null;
+  cover_url?: string | null;
   status: string;
   admin_note: string | null;
   created_at: string;

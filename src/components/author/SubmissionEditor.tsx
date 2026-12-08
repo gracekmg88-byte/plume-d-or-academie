@@ -72,9 +72,18 @@ export function SubmissionEditor({ profile, submission: initial, onClose }: Prop
 
   const pages = Number.parseInt(form.page_count, 10);
   const infoValid = form.title.trim().length > 0 && form.author_name.trim().length >= 2;
-  const readyToSubmit =
-    !!sub && infoValid && form.summary.trim().length >= 50 && form.genre.trim().length > 0 &&
-    Number.isFinite(pages) && pages > 0 && !!sub.pdf_path && !!sub.cover_path;
+  const summaryLength = form.summary.trim().length;
+  // Ce qui manque encore pour pouvoir soumettre (affiché en clair à l'auteur).
+  const missing: string[] = [];
+  if (!sub) missing.push("Créez d'abord le brouillon (bouton « Créer le brouillon » de l'étape 1)");
+  if (form.title.trim().length === 0) missing.push("Le titre");
+  if (form.author_name.trim().length < 2) missing.push("Le nom de l'auteur (2 caractères au moins)");
+  if (form.genre.trim().length === 0) missing.push("La catégorie scientifique ou littéraire");
+  if (!(Number.isFinite(pages) && pages > 0)) missing.push("Le nombre de pages");
+  if (summaryLength < 50) missing.push(`Le résumé : ${summaryLength} caractère${summaryLength > 1 ? "s" : ""} sur 50 au minimum`);
+  if (sub && !sub.pdf_path) missing.push("Le fichier PDF de l'ouvrage (étape 2)");
+  if (sub && !sub.cover_path) missing.push("La couverture (étape 2)");
+  const readyToSubmit = missing.length === 0;
 
   const payload = () => ({
     title: form.title.trim(),
@@ -240,7 +249,9 @@ export function SubmissionEditor({ profile, submission: initial, onClose }: Prop
           <div className="space-y-1.5">
             <Label htmlFor="summary">Résumé ou présentation du livre *</Label>
             <Textarea id="summary" rows={6} value={form.summary} onChange={set("summary")} maxLength={20000} />
-            <p className="text-xs text-muted-foreground">{form.summary.trim().length < 50 ? "Au moins 50 caractères." : `${form.summary.length} caractères`}</p>
+            <p className={cn("text-xs", summaryLength < 50 ? "text-destructive font-medium" : "text-muted-foreground")}>
+              {summaryLength < 50 ? `${summaryLength} / 50 caractères minimum` : `${form.summary.length} caractères`}
+            </p>
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="author_bio">Biographie de l'auteur</Label>
@@ -317,10 +328,14 @@ export function SubmissionEditor({ profile, submission: initial, onClose }: Prop
                   Je certifie être l'auteur de cet ouvrage et titulaire des droits.
                 </span>
               </label>
-              {!readyToSubmit && sub && (
-                <p className="text-xs text-muted-foreground">
-                  Pour soumettre : titre, auteur, catégorie, nombre de pages, résumé (50 caractères), PDF et couverture.
-                </p>
+              {(!readyToSubmit || !accepted) && (
+                <div className="rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm" role="status">
+                  <p className="font-medium text-destructive mb-1">Pour activer le bouton, il manque :</p>
+                  <ul className="list-disc pl-5 space-y-0.5 text-destructive">
+                    {missing.map((m) => <li key={m}>{m}</li>)}
+                    {!accepted && <li>Cocher la case « J'ai lu et j'accepte le contrat » ci-dessus</li>}
+                  </ul>
+                </div>
               )}
               <Button onClick={handleSubmit} disabled={!accepted || !readyToSubmit || busy} className="w-full sm:w-auto gap-2">
                 {submitWork.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}

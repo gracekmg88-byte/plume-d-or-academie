@@ -104,20 +104,52 @@ export default function AdminSubmissions() {
     return urlData.publicUrl;
   };
 
+  // Copie la couverture du dépôt (espace privé) dans la bibliothèque publique.
+  const promoteCoverToPublic = async (coverUrl: string | null | undefined): Promise<string | null> => {
+    if (!coverUrl) return null;
+    if (!isStoragePath(coverUrl)) return coverUrl; // anciens dépôts : adresse déjà publique
+
+    const { data: downloaded, error: downloadErr } = await supabase.storage
+      .from("submissions")
+      .download(coverUrl);
+    if (downloadErr || !downloaded) throw downloadErr ?? new Error("Cover download failed");
+
+    const ext = coverUrl.split(".").pop()?.toLowerCase() || "jpg";
+    const destPath = `covers/${Date.now()}.${ext}`;
+    const { error: uploadErr } = await supabase.storage
+      .from("publications")
+      .upload(destPath, downloaded, {
+        contentType: downloaded.type || undefined,
+        upsert: false,
+        cacheControl: "31536000",
+      });
+    if (uploadErr) throw uploadErr;
+
+    return supabase.storage.from("publications").getPublicUrl(destPath).data.publicUrl;
+  };
+
   const handleAction = async () => {
     if (!selected || !action) return;
 
     try {
+      // Approbation : on copie d'abord le PDF et la couverture ; si la copie
+      // échoue, rien n'est modifié et l'administrateur peut réessayer.
+      let publicFileUrl = "";
+      let publicCoverUrl: string | null = null;
+      if (action === "approve") {
+        publicFileUrl = await promoteFileToPublic(selected.file_url);
+        publicCoverUrl = await promoteCoverToPublic(selected.cover_url);
+      }
+
       await updateStatus.mutateAsync({
         id: selected.id,
         status: action === "approve" ? "approved" : "rejected",
         admin_note: adminNote || undefined,
       });
 
-      // If approved, copy the private file to the public bucket and create publication.
       if (action === "approve") {
-        const publicFileUrl = await promoteFileToPublic(selected.file_url);
         await createPublication.mutateAsync({
+          cover_image_url: publicCoverUrl,
           title: selected.title,
           author: selected.student_name,
           description: selected.description || `${selected.university} — ${selected.faculty} (${selected.academic_year})`,

@@ -21,7 +21,7 @@ import { compressImage } from "@/lib/compress-image";
 export default function AdminSettings() {
   const { user, isAdmin, loading, signOut } = useAuth();
   const { hidePremiumUI } = useBillingConfig();
-  const { allowDownloads, toggleDownload } = useDownloadSetting();
+  const { allowDownloads, isLoading: downloadSettingLoading, toggleDownload } = useDownloadSetting();
   const { logs, isLoading: logsLoading } = useAuditLog();
   const navigate = useNavigate();
   const [showNewPassword, setShowNewPassword] = useState(false);
@@ -321,7 +321,7 @@ export default function AdminSettings() {
                       onError: () => toast.error("Erreur lors de la mise à jour"),
                     });
                   }}
-                  disabled={toggleDownload.isPending}
+                  disabled={toggleDownload.isPending || downloadSettingLoading}
                 />
               </div>
             </div>
@@ -501,7 +501,7 @@ export default function AdminSettings() {
                         onError: () => toast.error("Erreur lors de la mise à jour"),
                       });
                     }}
-                    disabled={toggleDownload.isPending}
+                    disabled={toggleDownload.isPending || downloadSettingLoading}
                   />
                 </div>
               </div>

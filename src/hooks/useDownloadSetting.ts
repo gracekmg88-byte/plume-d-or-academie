@@ -4,7 +4,10 @@ import { supabase } from "@/integrations/supabase/client";
 export function useDownloadSetting() {
   const queryClient = useQueryClient();
 
-  const { data: allowDownloads = true, isLoading } = useQuery({
+  // Tant que le réglage n'est pas arrivé du serveur (ou s'il est illisible),
+  // on considère le téléchargement DÉSACTIVÉ : le bouton ne doit jamais
+  // apparaître un instant puis disparaître.
+  const { data: allowDownloads = false, isLoading } = useQuery({
     queryKey: ["site-settings", "allow_downloads"],
     queryFn: async () => {
       const { data, error } = await supabase
