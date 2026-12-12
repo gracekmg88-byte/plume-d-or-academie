@@ -59,3 +59,7 @@ verify_jwt = false
 
 [functions.author-publish]
 verify_jwt = false
+
+# Appelée par le déclencheur author_submission_receipt (clé de service, contrôlée dans le code).
+[functions.author-submission-receipt]
+verify_jwt = false
