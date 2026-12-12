@@ -33,6 +33,24 @@ async function isServiceKey(token: string): Promise<boolean> {
   }
 }
 
+async function sendMail(to: string, mail: { subject: string; html: string; text: string }) {
+  const key = Deno.env.get("RESEND_API_KEY");
+  if (!key) throw new Error("RESEND_API_KEY absente");
+  const r = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      from: Deno.env.get("EMAIL_FROM") ?? "KMG Bibliothèque <noreply@kmgbibliotheque.com>",
+      to: [to],
+      subject: mail.subject,
+      html: mail.html,
+      text: mail.text,
+    }),
+  });
+  if (!r.ok) throw new Error(`Resend ${r.status} ${(await r.text()).slice(0, 300)}`);
+  return await r.json().catch(() => ({}));
+}
+
 Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "Méthode non autorisée" }, 405);
   const auth = req.headers.get("Authorization") ?? "";
@@ -42,6 +60,11 @@ Deno.serve(async (req) => {
   const body = await req.json().catch(() => ({}));
   const id = String(body?.submission_id ?? "");
   const dryRun = body?.dry_run === true;
+  // Aperçu (essai) : envoie l'e-mail tel quel à une adresse de l'équipe KMG, quel que soit le statut,
+  // sans rien enregistrer. Réservé à la clé de service (vérifiée plus haut).
+  const PREVIEW_ALLOWED = ["kmgmultiservices98@gmail.com"];
+  const previewTo = typeof body?.preview_to === "string" ? body.preview_to.trim().toLowerCase() : "";
+  if (previewTo && !PREVIEW_ALLOWED.includes(previewTo)) return json({ error: "Adresse d'aperçu non autorisée" }, 400);
   if (!UUID_RE.test(id)) return json({ error: "submission_id invalide" }, 400);
 
   const admin = createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: false } });
@@ -53,7 +76,7 @@ Deno.serve(async (req) => {
     .maybeSingle();
   if (subErr) return json({ error: subErr.message }, 500);
   if (!sub) return json({ error: "Ouvrage introuvable" }, 404);
-  if (sub.status !== "submitted") return json({ skipped: "statut " + sub.status });
+  if (sub.status !== "submitted" && !previewTo) return json({ skipped: "statut " + sub.status });
   if (!sub.user_id) return json({ skipped: "aucun compte lié" });
 
   const { data: u, error: uErr } = await admin.auth.admin.getUserById(sub.user_id);
@@ -69,6 +92,15 @@ Deno.serve(async (req) => {
   });
   if (dryRun) return json({ dry_run: true, subject: mail.subject, to_domain: u.user.email.split("@")[1] });
 
+  if (previewTo) {
+    try {
+      await sendMail(previewTo, { ...mail, subject: "[Aperçu] " + mail.subject });
+      return json({ preview_sent: true });
+    } catch (e) {
+      return json({ error: String(e?.message ?? e) }, 502);
+    }
+  }
+
   // Réservation (anti-doublon) avant l'envoi.
   const { error: resErr } = await admin
     .from("author_submission_receipts")
@@ -79,21 +111,7 @@ Deno.serve(async (req) => {
   }
 
   try {
-    const key = Deno.env.get("RESEND_API_KEY");
-    if (!key) throw new Error("RESEND_API_KEY absente");
-    const r = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        from: Deno.env.get("EMAIL_FROM") ?? "KMG Bibliothèque <noreply@kmgbibliotheque.com>",
-        to: [u.user.email],
-        subject: mail.subject,
-        html: mail.html,
-        text: mail.text,
-      }),
-    });
-    if (!r.ok) throw new Error(`Resend ${r.status} ${(await r.text()).slice(0, 300)}`);
-    const sent = await r.json().catch(() => ({}));
+    const sent = await sendMail(u.user.email, mail);
     await admin.from("author_submission_receipts")
       .update({ email_id: sent?.id ?? null })
       .eq("submission_id", sub.id).eq("version", sub.version);
