@@ -26,8 +26,9 @@ import {
 } from "@/components/ui/alert-dialog";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/useAuth";
+import { SubmissionPdfDialog } from "@/components/publications/SubmissionPdfDialog";
 import {
-  AUTHOR_STATUS, authorErrorMessage, openSubmissionFile, signedSubmissionUrl, SUBMISSION_STATUS,
+  AUTHOR_STATUS, authorErrorMessage, signedSubmissionUrl, SUBMISSION_STATUS,
   useAdminActivateContract, useAdminAuthors, useAdminAuthorSettings, useAdminAuthorSubmissions, useAdminContracts,
   useAdminPublishSubmission, useAdminReviewSubmission, useAdminSaveAuthorSetting, useAdminSaveContractDraft,
   useAdminPools, useAdminStatements, useAdminRoyaltyAction, useAdminSubscriptionStats, formatUSD, periodLabel,
@@ -160,6 +161,7 @@ function SubmissionReviewDialog({ sub, onClose }: { sub: AdminSubmissionRow; onC
   const review = useAdminReviewSubmission();
   const publish = useAdminPublishSubmission();
   const [cover, setCover] = useState("");
+  const [pdfOpen, setPdfOpen] = useState(false);
   const [action, setAction] = useState<ReviewAction | null>(null);
   const [note, setNote] = useState("");
   const [confirmPublish, setConfirmPublish] = useState<"publish" | "unpublish" | null>(null);
@@ -222,9 +224,13 @@ function SubmissionReviewDialog({ sub, onClose }: { sub: AdminSubmissionRow; onC
             {cover ? <img src={cover} alt="Couverture" className="w-40 rounded-lg border object-cover" /> : <div className="w-40 aspect-[2/3] rounded-lg border bg-muted" />}
             {sub.pdf_path && (
               <Button size="sm" variant="outline" className="w-40 gap-1.5"
-                onClick={() => openSubmissionFile(sub.pdf_path!).catch((e) => toast.error(authorErrorMessage(e)))}>
+                onClick={() => setPdfOpen(true)}>
                 <FileText className="h-4 w-4" /> Ouvrir le PDF
               </Button>
+            )}
+            {sub.pdf_path && (
+              <SubmissionPdfDialog open={pdfOpen} onOpenChange={setPdfOpen} title={sub.title}
+                getUrl={() => signedSubmissionUrl(sub.pdf_path!, 3600)} />
             )}
             {cover && <a href={cover} target="_blank" rel="noopener noreferrer" className="block text-xs underline text-muted-foreground">Couverture en grand</a>}
           </div>

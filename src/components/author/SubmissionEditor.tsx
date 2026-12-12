@@ -10,8 +10,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/useAuth";
+import { SubmissionPdfDialog } from "@/components/publications/SubmissionPdfDialog";
 import {
-  authorErrorMessage, MAX_COVER_BYTES, MAX_PDF_BYTES, openSubmissionFile, SUBMISSION_STATUS, signedSubmissionUrl,
+  authorErrorMessage, MAX_COVER_BYTES, MAX_PDF_BYTES, SUBMISSION_STATUS, signedSubmissionUrl,
   uploadSubmissionFile, useActiveContract, useSaveSubmission, useSubmitWork,
   type AuthorProfile, type AuthorSubmission, type SubmissionStatus,
 } from "@/hooks/useAuthorSpace";
@@ -54,6 +55,7 @@ export function SubmissionEditor({ profile, submission: initial, onClose }: Prop
     keywords: (initial?.keywords ?? []).join(", "),
   });
   const [uploading, setUploading] = useState<"pdf" | "cover" | null>(null);
+  const [pdfOpen, setPdfOpen] = useState(false);
   const [coverPreview, setCoverPreview] = useState<string>("");
   const [accepted, setAccepted] = useState(false);
   const [doneRef, setDoneRef] = useState<string | null>(null);
@@ -281,8 +283,12 @@ export function SubmissionEditor({ profile, submission: initial, onClose }: Prop
             accept="application/pdf,.pdf"
             disabled={busy || !infoValid}
             onChange={handleFile("pdf")}
-            onView={sub?.pdf_path ? () => openSubmissionFile(sub.pdf_path!).catch((e) => toast.error(authorErrorMessage(e))) : undefined}
+            onView={sub?.pdf_path ? () => setPdfOpen(true) : undefined}
           />
+          {sub?.pdf_path && (
+            <SubmissionPdfDialog open={pdfOpen} onOpenChange={setPdfOpen} title={sub.title || "Manuscrit"}
+              getUrl={() => signedSubmissionUrl(sub.pdf_path!, 3600)} />
+          )}
           <FileBox
             icon={ImagePlus}
             done={!!sub?.cover_path}

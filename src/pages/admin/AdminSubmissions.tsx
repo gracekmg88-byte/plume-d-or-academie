@@ -22,6 +22,7 @@ import { toast } from "sonner";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 import { cn } from "@/lib/utils";
+import { SubmissionPdfDialog } from "@/components/publications/SubmissionPdfDialog";
 
 const statusConfig: Record<string, { label: string; icon: typeof Clock; className: string }> = {
   pending: { label: "En attente", icon: Clock, className: "bg-amber-500/10 text-amber-600" },
@@ -37,6 +38,8 @@ export default function AdminSubmissions() {
   const [selected, setSelected] = useState<Submission | null>(null);
   const [adminNote, setAdminNote] = useState("");
   const [action, setAction] = useState<"approve" | "reject" | null>(null);
+  // Fichier affiché dans le lecteur intégré (au lieu d'un nouvel onglet souvent bloqué).
+  const [viewing, setViewing] = useState<Submission | null>(null);
 
   if (loading) {
     return (
@@ -60,21 +63,14 @@ export default function AdminSubmissions() {
   const isStoragePath = (value: string) =>
     !!value && !value.startsWith("http://") && !value.startsWith("https://");
 
-  const openSubmissionFile = async (fileUrl: string) => {
-    try {
-      if (!isStoragePath(fileUrl)) {
-        window.open(fileUrl, "_blank", "noopener,noreferrer");
-        return;
-      }
-      const { data, error } = await supabase.storage
-        .from("submissions")
-        .createSignedUrl(fileUrl, 60 * 10);
-      if (error || !data) throw error ?? new Error("Signed URL error");
-      window.open(data.signedUrl, "_blank", "noopener,noreferrer");
-    } catch (e) {
-      console.error(e);
-      toast.error("Impossible d'ouvrir le fichier.");
-    }
+  // Lien de lecture : lien signé (10 min) pour un fichier du stockage privé, adresse telle quelle sinon.
+  const submissionFileUrl = async (fileUrl: string): Promise<string> => {
+    if (!isStoragePath(fileUrl)) return fileUrl;
+    const { data, error } = await supabase.storage
+      .from("submissions")
+      .createSignedUrl(fileUrl, 60 * 60);
+    if (error || !data) throw error ?? new Error("Lien indisponible");
+    return data.signedUrl;
   };
 
   const promoteFileToPublic = async (fileUrl: string): Promise<string> => {
@@ -257,7 +253,7 @@ export default function AdminSubmissions() {
                               variant="ghost"
                               size="icon"
                               title="Voir le fichier"
-                              onClick={() => openSubmissionFile(sub.file_url)}
+                              onClick={() => setViewing(sub)}
                             >
                               <Eye className="h-4 w-4" />
                             </Button>
@@ -349,6 +345,15 @@ export default function AdminSubmissions() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {viewing?.file_url && (
+        <SubmissionPdfDialog
+          open
+          onOpenChange={(o) => !o && setViewing(null)}
+          title={viewing.title}
+          getUrl={() => submissionFileUrl(viewing.file_url)}
+        />
+      )}
     </div>
   );
 }
