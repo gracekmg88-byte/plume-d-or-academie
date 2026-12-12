@@ -133,6 +133,14 @@ const translations = {
     "pub.protected": "Ce document est protégé. La copie est interdite.",
     "pub.download": "Télécharger le document",
     "pub.availableOffline": "Disponible hors ligne",
+    "cite.button": "Citer",
+    "cite.title": "Citer ce document",
+    "cite.help": "Référence prête à coller dans votre mémoire, TFC ou article. Choisissez la norme demandée par votre établissement.",
+    "cite.note": "Vérifiez la présentation du nom de l'auteur selon les règles de votre établissement.",
+    "cite.copy": "Copier",
+    "cite.copiedShort": "Copié",
+    "cite.copied": "Référence copiée",
+    "cite.copyFailed": "Copie impossible : sélectionnez le texte et copiez-le à la main.",
 
     // Footer
     "footer.description": "Votre bibliothèque académique numérique pour la publication et la consultation de livres, mémoires et articles scientifiques.",
@@ -336,6 +344,14 @@ const translations = {
     "pub.protected": "This document is protected. Copying is prohibited.",
     "pub.download": "Download document",
     "pub.availableOffline": "Available offline",
+    "cite.button": "Cite",
+    "cite.title": "Cite this document",
+    "cite.help": "Reference ready to paste into your thesis or article. Choose the style required by your institution.",
+    "cite.note": "Check how the author's name should be written under your institution's rules.",
+    "cite.copy": "Copy",
+    "cite.copiedShort": "Copied",
+    "cite.copied": "Reference copied",
+    "cite.copyFailed": "Copy failed: select the text and copy it manually.",
 
     // Footer
     "footer.description": "Your digital academic library for publishing and accessing books, theses and scientific articles.",

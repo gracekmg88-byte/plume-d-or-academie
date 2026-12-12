@@ -27,7 +27,8 @@ import { CertificationSection } from "@/components/publications/CertificationSec
 import { format } from "date-fns";
 import { fr, enUS } from "date-fns/locale";
 import { SEO } from "@/components/seo/SEO";
-import { publicationSeo, type SeoPublication } from "@/seo/pageSeo";
+import { publicationSeo, SITE_URL, type SeoPublication } from "@/seo/pageSeo";
+import { CiteButton } from "@/components/publications/CiteButton";
 import { useReadingUrl, ReadingAccessError, usePremiumEnforced } from "@/hooks/usePremium";
 import { Breadcrumb } from "@/components/publications/Breadcrumb";
 import { SimilarBooks } from "@/components/publications/SimilarBooks";
@@ -661,6 +662,14 @@ export default function Publication() {
                 title={displayPub.title}
                 description={displayPub.description || undefined}
                 publicationId={id!}
+              />
+              <CiteButton
+                title={displayPub.title}
+                author={displayPub.author}
+                category={displayPub.category}
+                createdAt={displayPub.created_at}
+                url={`${SITE_URL}${canonicalPath}`}
+                publicationNumber={(displayPub as { publication_number?: string | null }).publication_number ?? null}
               />
             </div>
 
