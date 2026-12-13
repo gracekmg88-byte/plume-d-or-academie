@@ -60,14 +60,18 @@ export default function AdminSettings() {
         setCompressionProgress(`${i + 1}/${todo.length} — ${label}…`);
 
         try {
-          // Téléchargement de l'original (30 s maximum : une image bloquée ne fige pas tout).
+          // Téléchargement de l'original (3 min maximum : connexion lente acceptée, mais une image
+          // bloquée ne fige pas tout).
           const ctrl = new AbortController();
-          const timer = setTimeout(() => ctrl.abort(), 30_000);
+          const timer = setTimeout(() => ctrl.abort(), 180_000);
           let blob: Blob;
           try {
             const response = await fetch(cover.url, { signal: ctrl.signal, cache: "no-store" });
             if (!response.ok) throw new Error(`téléchargement ${response.status}`);
             blob = await response.blob();
+          } catch (e) {
+            if (ctrl.signal.aborted) throw new Error("téléchargement trop long (connexion lente), réessayez");
+            throw e;
           } finally {
             clearTimeout(timer);
           }
