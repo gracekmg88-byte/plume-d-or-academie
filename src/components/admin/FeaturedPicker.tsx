@@ -4,7 +4,6 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { toast } from "sonner";
 import { useAdminPublications } from "@/hooks/usePublications";
 import { FEATURED_LIMIT, useSetFeaturedSelection } from "@/hooks/useFeaturedPublications";
@@ -128,7 +127,7 @@ function FeaturedPickerDialog({ onClose }: { onClose: () => void }) {
           )}
         </div>
 
-        <ScrollArea className="mt-3 h-[50vh] border-y">
+        <div className="mt-3 h-[50vh] overflow-y-auto overflow-x-hidden border-y">
           {isLoading ? (
             <div className="flex items-center justify-center gap-2 py-12 text-sm text-muted-foreground">
               <Loader2 className="h-4 w-4 animate-spin" /> Chargement des publications…
@@ -163,7 +162,7 @@ function FeaturedPickerDialog({ onClose }: { onClose: () => void }) {
               })}
             </ul>
           )}
-        </ScrollArea>
+        </div>
 
         <DialogFooter className="p-4 gap-2 sm:gap-2">
           <Button variant="outline" onClick={onClose} disabled={save.isPending}>Annuler</Button>

@@ -36,8 +36,18 @@ async function callAdminAccount<T = Record<string, unknown>>(body: Record<string
   return data as T;
 }
 
-function PasswordInput(props: { id: string; value: string; onChange: (v: string) => void; autoComplete: string; placeholder?: string }) {
+/**
+ * Chrome remplit tout seul les champs « nouvelle adresse » / « nouveau mot de passe » avec les
+ * identifiants enregistrés : ces champs restent en lecture seule jusqu'au premier clic.
+ */
+function useNoAutofill() {
+  const [locked, setLocked] = useState(true);
+  return { readOnly: locked, onFocus: () => setLocked(false), onPointerDown: () => setLocked(false) };
+}
+
+function PasswordInput(props: { id: string; value: string; onChange: (v: string) => void; autoComplete: string; placeholder?: string; noAutofill?: boolean }) {
   const [show, setShow] = useState(false);
+  const guard = useNoAutofill();
   return (
     <div className="relative">
       <Input
@@ -48,6 +58,7 @@ function PasswordInput(props: { id: string; value: string; onChange: (v: string)
         autoComplete={props.autoComplete}
         placeholder={props.placeholder ?? "••••••••"}
         required
+        {...(props.noAutofill ? guard : {})}
       />
       <Button type="button" variant="ghost" size="icon" className="absolute right-0 top-0 h-full px-3"
         onClick={() => setShow((s) => !s)} aria-label={show ? "Masquer" : "Afficher"}>
@@ -63,6 +74,8 @@ function PasswordInput(props: { id: string; value: string; onChange: (v: string)
  */
 export function AdminCredentialsCard() {
   const { user } = useAuth();
+  const newEmailGuard = useNoAutofill();
+  const confirmEmailGuard = useNoAutofill();
   const admins = useQuery({
     queryKey: ["admin-accounts"],
     queryFn: async () => (await callAdminAccount<{ admins: AdminAccount[] }>({ action: "list_admins" })).admins,
@@ -145,11 +158,11 @@ export function AdminCredentialsCard() {
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-1.5">
             <Label htmlFor="adm-new-email">Nouvelle adresse</Label>
-            <Input id="adm-new-email" type="email" value={newEmail} onChange={(e) => setNewEmail(e.target.value)} autoComplete="off" required />
+            <Input id="adm-new-email" name="kmg-admin-new-email" type="email" value={newEmail} onChange={(e) => setNewEmail(e.target.value)} autoComplete="off" required {...newEmailGuard} />
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="adm-confirm-email">Confirmer la nouvelle adresse</Label>
-            <Input id="adm-confirm-email" type="email" value={confirmEmail} onChange={(e) => setConfirmEmail(e.target.value)} autoComplete="off" required />
+            <Input id="adm-confirm-email" name="kmg-admin-confirm-email" type="email" value={confirmEmail} onChange={(e) => setConfirmEmail(e.target.value)} autoComplete="off" required {...confirmEmailGuard} />
           </div>
         </div>
         <div className="space-y-1.5">
@@ -174,11 +187,11 @@ export function AdminCredentialsCard() {
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-1.5">
             <Label htmlFor="adm-new-pwd">Nouveau mot de passe (8 caractères au moins)</Label>
-            <PasswordInput id="adm-new-pwd" value={newPassword} onChange={setNewPassword} autoComplete="new-password" />
+            <PasswordInput id="adm-new-pwd" value={newPassword} onChange={setNewPassword} autoComplete="new-password" noAutofill />
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="adm-confirm-pwd">Confirmer le nouveau mot de passe</Label>
-            <PasswordInput id="adm-confirm-pwd" value={confirmPassword} onChange={setConfirmPassword} autoComplete="new-password" />
+            <PasswordInput id="adm-confirm-pwd" value={confirmPassword} onChange={setConfirmPassword} autoComplete="new-password" noAutofill />
           </div>
         </div>
         <Button type="submit" disabled={pwdBusy} className="gap-2">
