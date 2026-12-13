@@ -1,10 +1,8 @@
 import { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { BACK_TO_DASHBOARD_STATE } from "@/lib/admin-nav";
-import { Feather, LogOut, ArrowLeft, Lock, Eye, EyeOff, Settings, CreditCard, ImageDown, Loader2, Download, ClipboardList } from "lucide-react";
+import { Feather, LogOut, ArrowLeft, Settings, CreditCard, ImageDown, Loader2, Download, ClipboardList } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuth } from "@/hooks/useAuth";
@@ -17,6 +15,9 @@ import { PaymentSettingsForm } from "@/components/admin/PaymentSettingsForm";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 import { compressImage } from "@/lib/compress-image";
+import { AdminCredentialsCard } from "@/components/admin/AdminCredentialsCard";
+import { compressedCoverPath, coverDecision, worthReplacing, type CoverEntry } from "@/lib/cover-compression";
+import { useQueryClient } from "@tanstack/react-query";
 
 export default function AdminSettings() {
   const { user, isAdmin, loading, signOut } = useAuth();
@@ -24,50 +25,12 @@ export default function AdminSettings() {
   const { allowDownloads, isLoading: downloadSettingLoading, toggleDownload } = useDownloadSetting();
   const { logs, isLoading: logsLoading } = useAuditLog();
   const navigate = useNavigate();
-  const [showNewPassword, setShowNewPassword] = useState(false);
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const queryClient = useQueryClient();
   const [isCompressing, setIsCompressing] = useState(false);
-  const [formData, setFormData] = useState({
-    currentPassword: "",
-    newPassword: "",
-    confirmPassword: "",
-  });
 
   const handleSignOut = async () => {
     await signOut();
     navigate("/admin");
-  };
-
-  const handleChangePassword = async (e: React.FormEvent) => {
-    e.preventDefault();
-    
-    if (formData.newPassword !== formData.confirmPassword) {
-      toast.error("Les mots de passe ne correspondent pas");
-      return;
-    }
-
-    if (formData.newPassword.length < 6) {
-      toast.error("Le mot de passe doit contenir au moins 6 caractères");
-      return;
-    }
-
-    setIsSubmitting(true);
-
-    try {
-      const { error } = await supabase.auth.updateUser({
-        password: formData.newPassword,
-      });
-
-      if (error) throw error;
-
-      toast.success("Mot de passe mis à jour avec succès");
-      setFormData({ currentPassword: "", newPassword: "", confirmPassword: "" });
-    } catch (error: any) {
-      toast.error(error.message || "Erreur lors de la mise à jour du mot de passe");
-    } finally {
-      setIsSubmitting(false);
-    }
   };
 
   const [compressionProgress, setCompressionProgress] = useState("");
@@ -76,73 +39,81 @@ export default function AdminSettings() {
     setIsCompressing(true);
     setCompressionProgress("Récupération de la liste...");
     try {
-      // Get list of covers from edge function
+      // Liste des couvertures avec leur taille : seules les grosses sont téléchargées.
       const { data, error } = await supabase.functions.invoke("compress-covers");
       if (error) throw error;
-      const covers = (data as { covers: { id: string; url: string }[] }).covers;
+      const covers = ((data as { covers?: CoverEntry[] })?.covers ?? []);
 
       if (!covers.length) {
         toast.info("Aucune couverture à compresser");
         return;
       }
 
+      const todo = covers.filter((c) => coverDecision(c) === "process");
       let compressed = 0;
-      let skipped = 0;
       let totalSaved = 0;
+      const failures: string[] = [];
 
-      for (let i = 0; i < covers.length; i++) {
-        const cover = covers[i];
-        setCompressionProgress(`${i + 1}/${covers.length} — ${cover.id.slice(0, 8)}...`);
+      for (let i = 0; i < todo.length; i++) {
+        const cover = todo[i];
+        const label = cover.title ? cover.title.slice(0, 40) : cover.id.slice(0, 8);
+        setCompressionProgress(`${i + 1}/${todo.length} — ${label}…`);
 
         try {
-          // Download original
-          const response = await fetch(cover.url);
-          if (!response.ok) { skipped++; continue; }
-          const blob = await response.blob();
+          // Téléchargement de l'original (30 s maximum : une image bloquée ne fige pas tout).
+          const ctrl = new AbortController();
+          const timer = setTimeout(() => ctrl.abort(), 30_000);
+          let blob: Blob;
+          try {
+            const response = await fetch(cover.url, { signal: ctrl.signal, cache: "no-store" });
+            if (!response.ok) throw new Error(`téléchargement ${response.status}`);
+            blob = await response.blob();
+          } finally {
+            clearTimeout(timer);
+          }
           const oldSize = blob.size;
 
-          // Skip if already small
-          if (oldSize < 150 * 1024) { skipped++; continue; }
-
-          // Compress client-side
           const file = new File([blob], "cover.jpg", { type: blob.type });
           const compressedFile = await compressImage(file, { maxWidth: 800, maxHeight: 1200, quality: 0.75 });
           const newSize = compressedFile.size;
+          if (!worthReplacing(oldSize, newSize)) continue;
 
-          if (newSize >= oldSize) { skipped++; continue; }
-
-          // Upload compressed version
+          // Nouveau nom à chaque fois : les téléphones n'affichent pas l'ancienne image gardée en cache.
           const ext = compressedFile.name.split(".").pop() || "webp";
-          const fileName = `covers/compressed_${cover.id}.${ext}`;
-
+          const fileName = compressedCoverPath(cover.id, ext);
           const { error: uploadError } = await supabase.storage
             .from("publications")
-            // Même nom à chaque recompression : cache d'un jour seulement.
-            .upload(fileName, compressedFile, { upsert: true, contentType: compressedFile.type, cacheControl: "86400" });
+            .upload(fileName, compressedFile, { upsert: false, contentType: compressedFile.type, cacheControl: "31536000" });
+          if (uploadError) throw new Error(`envoi : ${uploadError.message}`);
 
-          if (uploadError) { skipped++; continue; }
-
-          const { data: urlData } = supabase.storage
-            .from("publications")
-            .getPublicUrl(fileName);
-
-          // Update publication
-          await supabase
+          const { data: urlData } = supabase.storage.from("publications").getPublicUrl(fileName);
+          const { data: updated, error: updateError } = await supabase
             .from("publications")
             .update({ cover_image_url: urlData.publicUrl })
-            .eq("id", cover.id);
+            .eq("id", cover.id)
+            .select("id");
+          if (updateError || !updated?.length) {
+            await supabase.storage.from("publications").remove([fileName]);
+            throw new Error(`enregistrement : ${updateError?.message ?? "refusé"}`);
+          }
 
           totalSaved += oldSize - newSize;
           compressed++;
-        } catch {
-          skipped++;
+        } catch (err) {
+          failures.push(`${label} (${err instanceof Error ? err.message : "erreur"})`);
         }
       }
 
       if (compressed > 0) {
-        toast.success(`${compressed} image(s) compressée(s), ${Math.round(totalSaved / 1024)} KB économisés`);
-      } else {
-        toast.info("Toutes les images sont déjà optimisées");
+        queryClient.invalidateQueries({ queryKey: ["publications"] });
+        queryClient.invalidateQueries({ queryKey: ["admin-publications"] });
+        queryClient.invalidateQueries({ queryKey: ["featured-publications"] });
+        toast.success(`${compressed} couverture(s) compressée(s), ${Math.round(totalSaved / 1024)} Ko économisés`);
+      } else if (!failures.length) {
+        toast.info(`Toutes les couvertures sont déjà optimisées (${covers.length} vérifiées)`);
+      }
+      if (failures.length) {
+        toast.error(`${failures.length} couverture(s) non traitée(s) : ${failures.slice(0, 3).join(" ; ")}${failures.length > 3 ? "…" : ""}`, { duration: 12000 });
       }
     } catch (error: any) {
       toast.error(error.message || "Erreur lors de la compression");
@@ -237,67 +208,7 @@ export default function AdminSettings() {
               </div>
             </div>
 
-            {/* Change Password */}
-            <div className="bg-card rounded-xl border border-border p-6">
-              <div className="flex items-center gap-3 mb-6">
-                <Lock className="h-5 w-5 text-primary" />
-                <h2 className="font-semibold text-foreground">Changer le mot de passe</h2>
-              </div>
-
-              <form onSubmit={handleChangePassword} className="space-y-4">
-                <div className="space-y-2">
-                  <Label htmlFor="newPassword">Nouveau mot de passe</Label>
-                  <div className="relative">
-                    <Input
-                      id="newPassword"
-                      type={showNewPassword ? "text" : "password"}
-                      value={formData.newPassword}
-                      onChange={(e) => setFormData({ ...formData, newPassword: e.target.value })}
-                      placeholder="••••••••"
-                      required
-                      minLength={6}
-                    />
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      className="absolute right-0 top-0 h-full px-3"
-                      onClick={() => setShowNewPassword(!showNewPassword)}
-                    >
-                      {showNewPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                    </Button>
-                  </div>
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="confirmPassword">Confirmer le mot de passe</Label>
-                  <div className="relative">
-                    <Input
-                      id="confirmPassword"
-                      type={showConfirmPassword ? "text" : "password"}
-                      value={formData.confirmPassword}
-                      onChange={(e) => setFormData({ ...formData, confirmPassword: e.target.value })}
-                      placeholder="••••••••"
-                      required
-                      minLength={6}
-                    />
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      className="absolute right-0 top-0 h-full px-3"
-                      onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                    >
-                      {showConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                    </Button>
-                  </div>
-                </div>
-
-                <Button type="submit" className="w-full" disabled={isSubmitting}>
-                  {isSubmitting ? "Mise à jour..." : "Mettre à jour le mot de passe"}
-                </Button>
-              </form>
-            </div>
+            <AdminCredentialsCard />
 
             {/* Download Toggle */}
             <div className="bg-card rounded-xl border border-border p-6">
@@ -417,67 +328,7 @@ export default function AdminSettings() {
                 </div>
               </div>
 
-              {/* Change Password */}
-              <div className="bg-card rounded-xl border border-border p-6">
-                <div className="flex items-center gap-3 mb-6">
-                  <Lock className="h-5 w-5 text-primary" />
-                  <h2 className="font-semibold text-foreground">Changer le mot de passe</h2>
-                </div>
-
-                <form onSubmit={handleChangePassword} className="space-y-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="newPassword">Nouveau mot de passe</Label>
-                    <div className="relative">
-                      <Input
-                        id="newPassword"
-                        type={showNewPassword ? "text" : "password"}
-                        value={formData.newPassword}
-                        onChange={(e) => setFormData({ ...formData, newPassword: e.target.value })}
-                        placeholder="••••••••"
-                        required
-                        minLength={6}
-                      />
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        className="absolute right-0 top-0 h-full px-3"
-                        onClick={() => setShowNewPassword(!showNewPassword)}
-                      >
-                        {showNewPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                      </Button>
-                    </div>
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label htmlFor="confirmPassword">Confirmer le mot de passe</Label>
-                    <div className="relative">
-                      <Input
-                        id="confirmPassword"
-                        type={showConfirmPassword ? "text" : "password"}
-                        value={formData.confirmPassword}
-                        onChange={(e) => setFormData({ ...formData, confirmPassword: e.target.value })}
-                        placeholder="••••••••"
-                        required
-                        minLength={6}
-                      />
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        className="absolute right-0 top-0 h-full px-3"
-                        onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                      >
-                        {showConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                      </Button>
-                    </div>
-                  </div>
-
-                  <Button type="submit" className="w-full" disabled={isSubmitting}>
-                    {isSubmitting ? "Mise à jour..." : "Mettre à jour le mot de passe"}
-                  </Button>
-                </form>
-              </div>
+              <AdminCredentialsCard />
 
               {/* Download Toggle */}
               <div className="bg-card rounded-xl border border-border p-6">

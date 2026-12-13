@@ -1,8 +1,11 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
 
 export type FeaturedPublication = Tables<"publications">;
+
+/** Nombre maximal d'ouvrages affichés dans le carrousel « À la une » de l'accueil. */
+export const FEATURED_LIMIT = 12;
 
 /**
  * Smart popularity score:
@@ -19,7 +22,7 @@ function scoreFor(pub: FeaturedPublication): number {
   return views + downloads * 3 + recencyBonus;
 }
 
-export function useFeaturedPublications(limit = 8) {
+export function useFeaturedPublications(limit = FEATURED_LIMIT) {
   return useQuery<FeaturedPublication[]>({
     queryKey: ["featured-publications", limit],
     queryFn: async () => {
@@ -56,5 +59,43 @@ export function useFeaturedPublications(limit = 8) {
     retryDelay: (attempt) => Math.min(1000 * 2 ** attempt, 8000),
     refetchOnWindowFocus: true,
     refetchOnReconnect: true,
+  });
+}
+
+/**
+ * Enregistre la sélection « À la une » choisie dans l'administration :
+ * les publications cochées passent à is_featured = true, les autres à false.
+ * (Aucune notification : seules les mises en ligne en déclenchent.)
+ */
+export function useSetFeaturedSelection() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ selected, previous }: { selected: string[]; previous: string[] }) => {
+      const keep = new Set(selected);
+      const before = new Set(previous);
+      const toAdd = selected.filter((id) => !before.has(id));
+      const toRemove = previous.filter((id) => !keep.has(id));
+      if (toRemove.length) {
+        const { error } = await supabase.from("publications").update({ is_featured: false }).in("id", toRemove);
+        if (error) throw error;
+      }
+      if (toAdd.length) {
+        const { error } = await supabase.from("publications").update({ is_featured: true }).in("id", toAdd);
+        if (error) throw error;
+      }
+      // Contrôle : la base doit refléter exactement la sélection (les règles d'accès peuvent ignorer une ligne sans erreur).
+      const { data, error } = await supabase.from("publications").select("id").eq("is_featured", true);
+      if (error) throw error;
+      const saved = new Set((data ?? []).map((r) => r.id));
+      if (saved.size !== keep.size || selected.some((id) => !saved.has(id))) {
+        throw new Error("La sélection n'a pas été entièrement enregistrée. Vérifiez que vous êtes connecté en administrateur.");
+      }
+      return { added: toAdd.length, removed: toRemove.length };
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["featured-publications"] });
+      queryClient.invalidateQueries({ queryKey: ["admin-publications"] });
+      queryClient.invalidateQueries({ queryKey: ["publications"] });
+    },
   });
 }

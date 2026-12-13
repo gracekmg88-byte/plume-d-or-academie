@@ -17,6 +17,7 @@ import {
   type AuthorProfile, type AuthorSubmission, type SubmissionStatus,
 } from "@/hooks/useAuthorSpace";
 import { cn } from "@/lib/utils";
+import { compressImage } from "@/lib/compress-image";
 
 const LANGUAGES = [
   { value: "fr", label: "Français" }, { value: "en", label: "Anglais" }, { value: "ln", label: "Lingala" },
@@ -125,19 +126,30 @@ export function SubmissionEditor({ profile, submission: initial, onClose }: Prop
     }
     if (kind === "pdf" && file.size > MAX_PDF_BYTES) { toast.error("PDF trop lourd : 50 Mo maximum."); return; }
     if (kind === "cover" && !/^image\/(jpeg|png|webp)$/.test(file.type)) { toast.error("Couverture : JPG, PNG ou WebP."); return; }
-    if (kind === "cover" && file.size > MAX_COVER_BYTES) { toast.error("Couverture trop lourde : 5 Mo maximum."); return; }
 
     setUploading(kind);
     try {
+      // Couverture allégée automatiquement (format du site : 800 × 1200 au plus), comme dans l'admin :
+      // une image de plusieurs Mo s'afficherait très lentement sur les téléphones.
+      let upload = file;
+      if (kind === "cover") {
+        try {
+          const light = await compressImage(file, { maxWidth: 800, maxHeight: 1200, quality: 0.8 });
+          if (light.size < file.size) upload = light;
+        } catch {
+          // image non décodable par ce navigateur : on garde l'original
+        }
+        if (upload.size > MAX_COVER_BYTES) { toast.error("Couverture trop lourde : 5 Mo maximum."); return; }
+      }
       const current = sub ?? (await saveDraft(true));
       if (!current) return;
-      const path = await uploadSubmissionFile(user.id, current.id, kind === "pdf" ? "manuscrit" : "couverture", file);
+      const path = await uploadSubmissionFile(user.id, current.id, kind === "pdf" ? "manuscrit" : "couverture", upload);
       const saved = await save.mutateAsync({
         id: current.id, authorProfileId: profile.id, ...payload(),
         ...(kind === "pdf" ? { pdf_path: path } : { cover_path: path }),
       });
       setSub(saved);
-      if (kind === "cover") setCoverPreview(URL.createObjectURL(file));
+      if (kind === "cover") setCoverPreview(URL.createObjectURL(upload));
       toast.success(kind === "pdf" ? "Manuscrit envoyé" : "Couverture envoyée");
     } catch (err) {
       toast.error(authorErrorMessage(err));

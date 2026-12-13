@@ -5,7 +5,7 @@ import useEmblaCarousel from "embla-carousel-react";
 
 import Autoplay from "embla-carousel-autoplay";
 import { ChevronLeft, ChevronRight, Sparkles, Eye, Download, AlertCircle, RefreshCw } from "lucide-react";
-import { useFeaturedPublications, type FeaturedPublication } from "@/hooks/useFeaturedPublications";
+import { FEATURED_LIMIT, useFeaturedPublications, type FeaturedPublication } from "@/hooks/useFeaturedPublications";
 import { CachedImage, preloadImage, preloadImages } from "@/components/ui/cached-image";
 import { Button } from "@/components/ui/button";
 import { getCurrentHistoryEntryKey, saveScrollPosition } from "@/lib/scroll-restoration";
@@ -148,7 +148,7 @@ const LAST_FEATURED_TTL_MS = 10 * 60 * 1000; // 10 min — survives slow network
 
 
 export function FeaturedCarousel({ preview = false, publications: override }: FeaturedCarouselProps = {}) {
-  const query = useFeaturedPublications(8);
+  const query = useFeaturedPublications(FEATURED_LIMIT);
   const publications = override ?? query.data;
   const isLoading = override ? false : query.isLoading;
   const isError = override ? false : query.isError;

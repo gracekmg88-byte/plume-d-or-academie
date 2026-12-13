@@ -42,7 +42,7 @@ vi.mock("@/lib/route-preload", () => ({ preloadPublicationFlow: () => {}, ensure
 vi.mock("@/hooks/usePublications", () => ({ fetchPublication: () => Promise.resolve({}) }));
 vi.mock("@/lib/scroll-restoration", () => ({ saveScrollPosition: () => {}, getCurrentHistoryEntryKey: () => "test" }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
-vi.mock("@/hooks/useFeaturedPublications", () => ({ useFeaturedPublications: () => ({ data: undefined, isLoading: false, isError: false, refetch: () => {} }) }));
+vi.mock("@/hooks/useFeaturedPublications", () => ({ FEATURED_LIMIT: 12, useFeaturedPublications: () => ({ data: undefined, isLoading: false, isError: false, refetch: () => {} }) }));
 
 
 const pubs: FeaturedPublication[] = [
