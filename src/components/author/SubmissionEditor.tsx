@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ArrowLeft, CheckCircle2, FileText, ImagePlus, Loader2, ScrollText, Send, Upload } from "lucide-react";
+import { ArrowLeft, Bot, CheckCircle2, FileText, ImagePlus, Loader2, ScrollText, Send, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -18,6 +18,8 @@ import {
 } from "@/hooks/useAuthorSpace";
 import { cn } from "@/lib/utils";
 import { compressImage } from "@/lib/compress-image";
+import { SubmissionReviewReport } from "@/components/author/SubmissionReviewReport";
+import { useLatestSubmissionReview, useRunSubmissionReview } from "@/hooks/useSubmissionReview";
 
 const LANGUAGES = [
   { value: "fr", label: "Français" }, { value: "en", label: "Anglais" }, { value: "ln", label: "Lingala" },
@@ -41,6 +43,7 @@ export function SubmissionEditor({ profile, submission: initial, onClose }: Prop
   const save = useSaveSubmission();
   const submitWork = useSubmitWork();
   const { data: contract, isLoading: contractLoading } = useActiveContract();
+  const runReview = useRunSubmissionReview();
 
   const [sub, setSub] = useState<AuthorSubmission | null>(initial ?? null);
   const [form, setForm] = useState({
@@ -60,6 +63,7 @@ export function SubmissionEditor({ profile, submission: initial, onClose }: Prop
   const [coverPreview, setCoverPreview] = useState<string>("");
   const [accepted, setAccepted] = useState(false);
   const [doneRef, setDoneRef] = useState<string | null>(null);
+  const { data: review } = useLatestSubmissionReview(sub?.id);
 
   // Aperçu de la couverture déjà envoyée (lien privé temporaire).
   useEffect(() => {
@@ -165,6 +169,8 @@ export function SubmissionEditor({ profile, submission: initial, onClose }: Prop
       if (!saved) return;
       const reference = await submitWork.mutateAsync({ submissionId: saved.id, contractId: contract.id });
       setDoneRef(reference);
+      // Vérification automatique du dossier envoyé (rapport visible par l'équipe KMG) ; sans effet sur l'envoi.
+      runReview.mutate({ submissionId: saved.id, trigger: "submit" });
       window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (err) {
       toast.error(authorErrorMessage(err));
@@ -316,10 +322,41 @@ export function SubmissionEditor({ profile, submission: initial, onClose }: Prop
         </CardContent>
       </Card>
 
-      {/* 3. Contrat et envoi */}
+      {/* 3. Vérification automatique */}
       <Card className={cn(!sub && "opacity-60")}>
         <CardHeader>
-          <CardTitle className="font-serif text-xl flex items-center gap-2"><ScrollText className="h-5 w-5" /> 3. Contrat et envoi</CardTitle>
+          <CardTitle className="font-serif text-xl flex items-center gap-2"><Bot className="h-5 w-5" /> 3. Vérification automatique</CardTitle>
+          <CardDescription>
+            Avant d'envoyer, faites vérifier votre ouvrage par le robot de KMG : il vous dit tout de suite ce qu'il faut corriger.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <SubmissionReviewReport
+            review={review}
+            currentPdfPath={sub?.pdf_path}
+            running={runReview.isPending}
+            runDisabled={!sub?.pdf_path || !sub?.cover_path || busy || !["draft", "changes_requested"].includes(status)}
+            onRun={async () => {
+              if (!sub) return;
+              const saved = await saveDraft(true);
+              if (!saved) return;
+              try {
+                await runReview.mutateAsync({ submissionId: saved.id, trigger: "author" });
+              } catch (err) {
+                toast.error(authorErrorMessage(err));
+              }
+            }}
+          />
+          {sub && (!sub.pdf_path || !sub.cover_path) && (
+            <p className="mt-2 text-xs text-muted-foreground">Envoyez d'abord le PDF et la couverture (étape 2).</p>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* 4. Contrat et envoi */}
+      <Card className={cn(!sub && "opacity-60")}>
+        <CardHeader>
+          <CardTitle className="font-serif text-xl flex items-center gap-2"><ScrollText className="h-5 w-5" /> 4. Contrat et envoi</CardTitle>
           <CardDescription>
             Vous restez l'auteur et le titulaire de vos droits : le contrat accorde à KMG une licence exclusive de
             distribution numérique, rémunérée selon les pages lues.

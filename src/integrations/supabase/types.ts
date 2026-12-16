@@ -1655,6 +1655,63 @@ export type Database = {
         }
         Relationships: []
       }
+      submission_reviews: {
+        Row: {
+          ai: Json | null
+          checks: Json
+          created_at: string
+          id: string
+          pdf_path: string | null
+          pdf_sha256: string | null
+          real_page_count: number | null
+          requested_by: string | null
+          score: number
+          similar_works: Json
+          submission_id: string
+          suggestions: Json | null
+          text_chars: number | null
+          trigger: string
+          verdict: string
+          version: number
+        }
+        Insert: {
+          ai?: Json | null
+          checks?: Json
+          created_at?: string
+          id?: string
+          pdf_path?: string | null
+          pdf_sha256?: string | null
+          real_page_count?: number | null
+          requested_by?: string | null
+          score: number
+          similar_works?: Json
+          submission_id: string
+          suggestions?: Json | null
+          text_chars?: number | null
+          trigger: string
+          verdict: string
+          version: number
+        }
+        Update: {
+          ai?: Json | null
+          checks?: Json
+          created_at?: string
+          id?: string
+          pdf_path?: string | null
+          pdf_sha256?: string | null
+          real_page_count?: number | null
+          requested_by?: string | null
+          score?: number
+          similar_works?: Json
+          submission_id?: string
+          suggestions?: Json | null
+          text_chars?: number | null
+          trigger?: string
+          verdict?: string
+          version?: number
+        }
+        Relationships: []
+      }
       subscription_reminders: {
         Row: {
           channels: string[]

@@ -27,6 +27,8 @@ import {
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/useAuth";
 import { SubmissionPdfDialog } from "@/components/publications/SubmissionPdfDialog";
+import { SubmissionReviewReport } from "@/components/author/SubmissionReviewReport";
+import { useLatestSubmissionReview, useRunSubmissionReview } from "@/hooks/useSubmissionReview";
 import {
   AUTHOR_STATUS, authorErrorMessage, signedSubmissionUrl, SUBMISSION_STATUS,
   useAdminActivateContract, useAdminAuthors, useAdminAuthorSettings, useAdminAuthorSubmissions, useAdminContracts,
@@ -160,6 +162,8 @@ function SubmissionReviewDialog({ sub, onClose }: { sub: AdminSubmissionRow; onC
   const { user } = useAuth();
   const review = useAdminReviewSubmission();
   const publish = useAdminPublishSubmission();
+  const { data: robotReview, isLoading: robotLoading } = useLatestSubmissionReview(sub.id);
+  const runRobot = useRunSubmissionReview();
   const [cover, setCover] = useState("");
   const [pdfOpen, setPdfOpen] = useState(false);
   const [action, setAction] = useState<ReviewAction | null>(null);
@@ -249,6 +253,28 @@ function SubmissionReviewDialog({ sub, onClose }: { sub: AdminSubmissionRow; onC
 
         {sub.summary && <div><h4 className="text-sm font-semibold mb-1">Résumé</h4><p className="text-sm whitespace-pre-line">{sub.summary}</p></div>}
         {sub.author_bio && <div><h4 className="text-sm font-semibold mb-1">Biographie de l'auteur</h4><p className="text-sm whitespace-pre-line text-muted-foreground">{sub.author_bio}</p></div>}
+
+        <div className="rounded-lg border p-3">
+          <h4 className="text-sm font-semibold mb-2">Rapport du robot de vérification</h4>
+          {robotLoading ? (
+            <p className="text-sm text-muted-foreground">Chargement…</p>
+          ) : (
+            <SubmissionReviewReport
+              review={robotReview}
+              currentPdfPath={sub.pdf_path}
+              adminView
+              running={runRobot.isPending}
+              runLabel={robotReview ? "Relancer la vérification" : "Lancer la vérification"}
+              runDisabled={!sub.pdf_path}
+              onRun={async () => {
+                try {
+                  await runRobot.mutateAsync({ submissionId: sub.id, trigger: "admin" });
+                  toast.success("Vérification terminée");
+                } catch (e) { toast.error(authorErrorMessage(e)); }
+              }}
+            />
+          )}
+        </div>
 
         <div><h4 className="text-sm font-semibold mb-2">Historique</h4><SubmissionHistory submissionId={sub.id} /></div>
 

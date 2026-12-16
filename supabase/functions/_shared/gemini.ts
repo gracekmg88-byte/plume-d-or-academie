@@ -47,6 +47,32 @@ export async function generateText(system: string, prompt: string): Promise<stri
   return parts.map((p) => p.text ?? "").join("").trim();
 }
 
+/**
+ * Réponse JSON structurée. `parts` peut contenir un document (PDF en base64) en plus du texte.
+ * Renvoie l'objet décodé ; lève GeminiError si la réponse n'est pas du JSON.
+ */
+export async function generateJson<T = unknown>(
+  system: string,
+  parts: Part[],
+  schema?: Record<string, unknown>,
+): Promise<T> {
+  const out = await generate(TEXT_MODEL, {
+    systemInstruction: { parts: [{ text: system }] },
+    contents: [{ role: "user", parts }],
+    generationConfig: {
+      responseMimeType: "application/json",
+      ...(schema ? { responseSchema: schema } : {}),
+      temperature: 0.2,
+    },
+  });
+  const text = out.map((p) => p.text ?? "").join("").trim();
+  try {
+    return JSON.parse(text) as T;
+  } catch {
+    throw new GeminiError("Réponse de l'IA illisible", 502);
+  }
+}
+
 export async function generateImage(prompt: string): Promise<{ bytes: Uint8Array; mimeType: string }> {
   const parts = await generate(IMAGE_MODEL, {
     contents: [{ role: "user", parts: [{ text: prompt }] }],

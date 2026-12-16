@@ -6,6 +6,10 @@ vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: { id: "u1" } }) }));
 vi.mock("@/components/ui/scroll-area", () => ({
   ScrollArea: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }));
+vi.mock("@/hooks/useSubmissionReview", () => ({
+  useLatestSubmissionReview: () => ({ data: null }),
+  useRunSubmissionReview: () => ({ isPending: false, mutate: vi.fn(), mutateAsync: vi.fn() }),
+}));
 vi.mock("@/hooks/useAuthorSpace", () => {
   const idle = { isPending: false, mutateAsync: vi.fn() };
   return {
