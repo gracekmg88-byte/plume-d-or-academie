@@ -72,7 +72,7 @@ describe("contrôles de la fiche et verdict", () => {
 
   it("signale les problèmes avec le bon niveau", () => {
     const checks = metadataChecks({
-      ...base, realPages: 10, declaredPages: 80, textChars: 100, summary: "court", keywords: [],
+      ...base, realPages: 5, declaredPages: 80, textChars: 50, summary: "court", keywords: [],
       authorBio: "", detectedLanguage: "en", cover: { width: 300, height: 200 },
     });
     const level = (id: string) => checks.find((c) => c.id === id)?.level;

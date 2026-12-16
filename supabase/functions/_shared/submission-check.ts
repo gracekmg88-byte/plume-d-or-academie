@@ -13,7 +13,7 @@ export interface ReviewCheck {
 
 /** Seuils (modifiables ici, puis redéploiement). */
 export const RULES = {
-  minPages: { livre: 20, article: 4 } as Record<string, number>,
+  minPages: { livre: 10, article: 4 } as Record<string, number>,
   minSummary: 300,
   minSummaryHard: 50,
   minKeywords: 3,
