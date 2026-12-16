@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { User, Mail, Crown, Calendar, LogOut, Star, BookOpen, Trash2, WifiOff, HardDrive, Feather, ChevronRight } from "lucide-react";
 import { NotificationPreferencesCard } from "@/components/profile/NotificationPreferencesCard";
+import { PersonalizationCard } from "@/components/profile/PersonalizationCard";
 import { FavoritesSection } from "@/components/profile/FavoritesSection";
 import { MySubscriptionCard } from "@/components/profile/MySubscriptionCard";
 import { DeleteAccountCard } from "@/components/profile/DeleteAccountCard";
@@ -218,6 +219,9 @@ export default function Profil() {
 
               {/* Notification Preferences */}
               <NotificationPreferencesCard />
+
+              {/* Recommandations personnalisées */}
+              <PersonalizationCard />
 
               {/* Offline Cache Management */}
               <div className="border-t border-border pt-6">

@@ -39,6 +39,14 @@ export default function Confidentialite() {
             Aucune donnée n'est vendue. Les contenus académiques restent la propriété de leurs
             auteurs.
           </p>
+          <p>
+            Recommandations « Pour vous » : votre historique de lecture et vos favoris servent à vous
+            proposer des ouvrages proches de vos goûts, et, de façon anonyme et agrégée, à proposer à
+            d'autres lecteurs « ce que lisent les lecteurs qui vous ressemblent ». Ce calcul se fait
+            dans notre propre base de données, sans service extérieur, et aucun autre lecteur ne voit
+            ce que vous lisez. Vous pouvez désactiver la personnalisation à tout moment dans votre
+            profil (« Recommandations personnalisées »).
+          </p>
         </>
       ),
     },

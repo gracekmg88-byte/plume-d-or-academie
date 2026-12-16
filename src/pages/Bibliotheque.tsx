@@ -17,6 +17,7 @@ import { preloadAndCacheImages } from "@/lib/image-cache";
 import { useOnlineStatus } from "@/hooks/useOffline";
 import { getAllOfflinePublications, type OfflinePublication } from "@/lib/offline-storage";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { RecommendationsSection } from "@/components/home/RecommendationsSection";
 import { useLibraryLayout } from "@/hooks/useLibraryLayout";
 import { usePublicationsRealtime } from "@/hooks/usePublicationsRealtime";
 import { SEO } from "@/components/seo/SEO";
@@ -283,6 +284,17 @@ export default function Bibliotheque() {
           </div>
         </div>
       </section>
+
+      {/* « Pour vous » : seulement en simple consultation (ni recherche, ni filtre, première page) */}
+      {isOnline &&
+        !search.trim() &&
+        category === "all" &&
+        currentPage === 1 &&
+        !filters.author &&
+        !filters.discipline &&
+        !filters.year &&
+        !filters.language &&
+        !filters.institution && <RecommendationsSection limit={12} variant="strip" />}
 
       {/* No connection state */}
       {!isOnline && !actualLoading && filteredPublications.length === 0 && offlinePubs.length === 0 ? (

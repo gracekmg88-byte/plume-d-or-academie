@@ -1755,6 +1755,7 @@ export type Database = {
           email: string
           full_name: string | null
           id: string
+          personalized_recommendations: boolean
           subscription_type: Database["public"]["Enums"]["subscription_type"]
           subscription_updated_at: string | null
           updated_at: string
@@ -1765,6 +1766,7 @@ export type Database = {
           email: string
           full_name?: string | null
           id?: string
+          personalized_recommendations?: boolean
           subscription_type?: Database["public"]["Enums"]["subscription_type"]
           subscription_updated_at?: string | null
           updated_at?: string
@@ -1775,6 +1777,7 @@ export type Database = {
           email?: string
           full_name?: string | null
           id?: string
+          personalized_recommendations?: boolean
           subscription_type?: Database["public"]["Enums"]["subscription_type"]
           subscription_updated_at?: string | null
           updated_at?: string
@@ -2002,6 +2005,14 @@ export type Database = {
         Returns: string
       }
       reading_session_end: { Args: { _session_id: string }; Returns: undefined }
+      recommend_for_you: {
+        Args: { p_limit?: number }
+        Returns: { publication_id: string; reason: string; score: number }[]
+      }
+      similar_publications: {
+        Args: { p_id: string; p_limit?: number }
+        Returns: { publication_id: string; score: number }[]
+      }
       reading_session_start: {
         Args: { _app_version?: string; _client_key: string; _platform?: string; _publication_id: string }
         Returns: Json
