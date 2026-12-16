@@ -28,6 +28,7 @@ export function Footer() {
             <ul className="space-y-2 text-sm opacity-80">
               <li><Link to="/" className="hover:text-primary transition-colors">{t("nav.home")}</Link></li>
               <li><Link to="/bibliotheque" className="hover:text-primary transition-colors">{t("nav.library")}</Link></li>
+              <li><Link to="/catalogue" className="hover:text-primary transition-colors">{t("catalog.title")}</Link></li>
               <li><Link to="/a-propos" className="hover:text-primary transition-colors">{t("nav.about")}</Link></li>
               <li><Link to="/contact" className="hover:text-primary transition-colors">{t("nav.contact")}</Link></li>
               <li><Link to="/guide-auteur" className="hover:text-primary transition-colors">Publier chez KMG (guide de l'auteur)</Link></li>

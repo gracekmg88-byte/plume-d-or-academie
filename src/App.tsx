@@ -30,6 +30,7 @@ import {
   loadDepotMemoirePage,
   loadEspaceAuteurPage,
   loadGuideAuteurPage,
+  loadCataloguePage,
   loadAdminAuthorProgramPage,
   
   loadNotFoundPage,
@@ -65,6 +66,7 @@ const AdminSubmissions = lazy(loadAdminSubmissionsPage);
 const DepotMemoire = lazy(loadDepotMemoirePage);
 const EspaceAuteur = lazy(loadEspaceAuteurPage);
 const GuideAuteur = lazy(loadGuideAuteurPage);
+const Catalogue = lazy(loadCataloguePage);
 const AdminAuthorProgram = lazy(loadAdminAuthorProgramPage);
 const Chat = lazy(loadChatPage);
 
@@ -478,6 +480,7 @@ function AnimatedRoutes() {
           <Route path="/depot-memoire" element={<DepotMemoire />} />
           <Route path="/espace-auteur" element={<EspaceAuteur />} />
           <Route path="/guide-auteur" element={<GuideAuteur />} />
+          <Route path="/catalogue" element={<Catalogue />} />
           <Route path="/chat" element={<Chat />} />
           <Route path="/installer" element={<NotFound />} />
           <Route path="/verify/:number" element={<VerifyCertificate />} />

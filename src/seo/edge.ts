@@ -21,6 +21,7 @@ import {
   type SeoPublication,
 } from "./pageSeo";
 import { isStaticSeoPath, staticPageNeedsPublications, staticPageSeo } from "./staticPages";
+import { handleOai } from "./oai";
 
 export interface EdgeEnv {
   ASSETS: { fetch: (req: Request | string) => Promise<Response> };
@@ -246,6 +247,34 @@ export async function onSitemapRequest(ctx: EdgeContext): Promise<Response> {
   }
 }
 
+// ─── Point d'accès OAI-PMH (moissonnage par BASE, OpenAIRE, CORE…) : /oai ───────────────────
+export async function onOaiRequest(ctx: EdgeContext): Promise<Response> {
+  const { request } = ctx;
+  const xmlHeaders = { "Content-Type": "text/xml; charset=utf-8", "Cache-Control": "no-cache", "X-Robots-Tag": "noindex" };
+  if (request.method !== "GET" && request.method !== "POST" && request.method !== "HEAD") {
+    return new Response("Méthode non autorisée", { status: 405, headers: { Allow: "GET, POST" } });
+  }
+  const sb = supabase(ctx.env);
+  if (!sb) return new Response("Service indisponible", { status: 503 });
+  try {
+    const url = new URL(request.url);
+    let params: Array<[string, string]> = [...url.searchParams.entries()];
+    if (request.method === "POST") {
+      const type = request.headers.get("Content-Type") || "";
+      if (type.includes("application/x-www-form-urlencoded")) params = [...new URLSearchParams(await request.text()).entries()];
+    }
+    const pubs = await sb<SeoPublication>(
+      "publications",
+      `select=${PUBLICATION_SEO_COLUMNS}&is_published=eq.true&order=updated_at.asc&limit=45000`,
+    );
+    const { status, xml } = handleOai(params, pubs);
+    return new Response(request.method === "HEAD" ? null : xml, { status, headers: xmlHeaders });
+  } catch (e) {
+    console.error("[oai]", e);
+    return new Response("Service momentanément indisponible", { status: 503, headers: { "Retry-After": "300" } });
+  }
+}
+
 // ─── Toutes les autres adresses : vraie réponse 404 pour les pages inexistantes ─────────────
 // Sans cela, Cloudflare renvoie l'application (code 200) pour n'importe quelle adresse, et Google
 // voit des « soft 404 ». Les routes de l'application listées ici (src/App.tsx) passent telles quelles ;
@@ -267,6 +296,7 @@ const APP_ROUTES = new Set([
   "/depot-memoire",
   "/espace-auteur",
   "/guide-auteur",
+  "/catalogue",
   "/chat",
   // « /installer » n'est pas listée : l'application y affiche la page introuvable → 404.
   "/verification",

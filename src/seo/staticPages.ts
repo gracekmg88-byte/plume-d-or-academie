@@ -5,7 +5,8 @@
 // Google pouvait donc les prendre pour des pages vides (soft 404) ou des doublons.
 // Les textes reprennent ceux que l'application affiche (src/contexts/LanguageContext.tsx, pages) :
 // rien n'est inventé. Code pur : tourne dans un Worker Cloudflare comme dans Node.
-import { buildPublicationPath } from "../lib/slug";
+import { buildAuthorPath, buildPublicationPath } from "../lib/slug";
+import { buildCatalogIndex, libraryUrl, type IndexEntry } from "../lib/catalog-index";
 import {
   DEFAULT_IMAGE,
   SITE_NAME,
@@ -23,7 +24,7 @@ interface StaticDef {
   h1: string;
   paragraphs: string[];
   /** Publications listées (liens) : "all" = tout le catalogue par catégorie, nombre = les plus récentes. */
-  list?: "all" | number;
+  list?: "all" | number | "index";
   schemaType: "WebSite" | "CollectionPage" | "AboutPage" | "ContactPage" | "WebPage";
 }
 
@@ -37,7 +38,23 @@ const CATEGORY_PLURAL: Record<string, string> = {
 
 const CONTACT_LINE = "Téléphone : +243 998 102 000 — Email : kmgmultiservices98@gmail.com — Horaires : lundi à samedi, 8 h - 18 h.";
 
+/** Index du catalogue (/catalogue) : titre et description partagés avec la page React. */
+export const CATALOG_PAGE = {
+  title: "Index du catalogue — disciplines, années, langues | KMG Bibliothèque",
+  description:
+    "Parcourez KMG Bibliothèque par discipline (classification de Dewey), année, langue, université, mot-clé et auteur : livres, mémoires, TFC et articles scientifiques.",
+};
+
 export const STATIC_PAGES: Record<string, StaticDef> = {
+  "/catalogue": {
+    ...CATALOG_PAGE,
+    h1: "Index du catalogue",
+    paragraphs: [
+      "Parcourez la bibliothèque comme dans une grande bibliothèque : par discipline (classification décimale de Dewey), par année, par langue, par établissement, par mot-clé ou par auteur.",
+    ],
+    list: "index",
+    schemaType: "CollectionPage",
+  },
   "/": {
     title: "KMG Bibliothèque Numérique — livres, mémoires, TFC et articles",
     description:
@@ -174,6 +191,30 @@ function listHtml(pubs: SeoPublication[], grouped: boolean): string {
     .join("");
 }
 
+function catalogIndexHtml(pubs: SeoPublication[]): string {
+  const idx = buildCatalogIndex(pubs);
+  const links = (items: IndexEntry[], href: (e: IndexEntry) => string) =>
+    `<ul>${items.map((e) => `<li><a href="${esc(href(e))}">${esc(e.label)}</a> (${e.count})</li>`).join("")}</ul>`;
+  return [
+    `<p>${idx.total} ouvrages.</p>`,
+    idx.disciplines.length
+      ? `<h2>Disciplines (classification de Dewey)</h2>` +
+        idx.disciplines
+          .map(
+            (g) =>
+              `<h3><a href="${esc(libraryUrl({ discipline: g.key }))}">${esc(g.label)}</a> (${g.count})</h3>` +
+              links(g.divisions, (d) => libraryUrl({ discipline: d.key })),
+          )
+          .join("")
+      : "",
+    `<h2>Années</h2>` + links(idx.years, (e) => libraryUrl({ annee: e.label })),
+    `<h2>Langues</h2>` + links(idx.languages, (e) => libraryUrl({ langue: e.key })),
+    idx.institutions.length ? `<h2>Universités et établissements</h2>` + links(idx.institutions, (e) => libraryUrl({ etablissement: e.label })) : "",
+    idx.keywords.length ? `<h2>Mots-clés</h2>` + links(idx.keywords, (e) => libraryUrl({ q: e.label })) : "",
+    `<h2>Auteurs</h2>` + links(idx.authors, (e) => buildAuthorPath(e.label)),
+  ].join("");
+}
+
 /** Page fixe connue → SeoPage, sinon null. `pubs` = publications publiées, plus récentes d'abord. */
 export function staticPageSeo(path: string, pubs: SeoPublication[] = []): SeoPage | null {
   if (!isStaticSeoPath(path)) return null;
@@ -191,6 +232,7 @@ export function staticPageSeo(path: string, pubs: SeoPublication[] = []): SeoPag
     nav,
     `<h1>${esc(def.h1)}</h1>`,
     ...def.paragraphs.map((t) => `<p>${esc(t)}</p>`),
+    def.list === "index" ? catalogIndexHtml(pubs) : "",
     shown.length ? listHtml(shown, def.list === "all") : "",
     shown.length && def.list !== "all" ? `<p><a href="/bibliotheque">Voir toute la bibliothèque</a></p>` : "",
     `</main>`,

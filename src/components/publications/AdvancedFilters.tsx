@@ -4,18 +4,28 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useLanguage } from "@/contexts/LanguageContext";
+import type { CatalogIndex } from "@/lib/catalog-index";
 
 export type SortOption = "date_desc" | "date_asc" | "views_desc" | "views_asc" | "title_asc" | "title_desc";
 
 export interface AdvancedFilterValues {
   author: string;
   sortBy: SortOption;
+  /** Catalogage : classe (« 3 ») ou division Dewey (« 370 »), année, langue, établissement. */
+  discipline?: string;
+  year?: string;
+  language?: string;
+  institution?: string;
 }
+
+export const EMPTY_FILTERS: AdvancedFilterValues = { author: "", sortBy: "date_desc", discipline: "", year: "", language: "", institution: "" };
 
 interface AdvancedFiltersProps {
   values: AdvancedFilterValues;
   onChange: (values: AdvancedFilterValues) => void;
   authors: string[];
+  /** Index du catalogue (valeurs présentes dans la bibliothèque), pour les listes de filtres. */
+  index?: CatalogIndex;
 }
 
 const sortLabels: Record<string, Record<SortOption, string>> = {
@@ -37,16 +47,36 @@ const sortLabels: Record<string, Record<SortOption, string>> = {
   },
 };
 
-export function AdvancedFilters({ values, onChange, authors }: AdvancedFiltersProps) {
-  const [open, setOpen] = useState(false);
+export function AdvancedFilters({ values, onChange, authors, index }: AdvancedFiltersProps) {
+  const hasCatalogFilter = !!(values.discipline || values.year || values.language || values.institution);
+  const [open, setOpen] = useState(hasCatalogFilter);
   const { language } = useLanguage();
   const labels = sortLabels[language] || sortLabels.fr;
+  const fr = language === "fr";
 
-  const hasActiveFilters = values.author !== "" || values.sortBy !== "date_desc";
+  const hasActiveFilters = values.author !== "" || values.sortBy !== "date_desc" || hasCatalogFilter;
 
   const handleReset = () => {
-    onChange({ author: "", sortBy: "date_desc" });
+    onChange({ ...EMPTY_FILTERS });
   };
+
+  const ALL = "__all__";
+  const pick = (key: "discipline" | "year" | "language" | "institution", placeholder: string, options: { value: string; label: string; indent?: boolean }[], width = "w-[200px]") =>
+    options.length > 0 && (
+      <Select value={values[key] || ALL} onValueChange={(v) => onChange({ ...values, [key]: v === ALL ? "" : v })}>
+        <SelectTrigger className={`${width} h-9`} aria-label={placeholder}>
+          <SelectValue placeholder={placeholder} />
+        </SelectTrigger>
+        <SelectContent className="max-h-80">
+          <SelectItem value={ALL}>{placeholder}</SelectItem>
+          {options.map((o) => (
+            <SelectItem key={o.value} value={o.value} className={o.indent ? "pl-10" : "font-medium"}>
+              {o.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    );
 
   return (
     <div className="space-y-3">
@@ -91,6 +121,21 @@ export function AdvancedFilters({ values, onChange, authors }: AdvancedFiltersPr
               ))}
             </SelectContent>
           </Select>
+
+          {/* Catalogage : discipline, année, langue, établissement (valeurs présentes seulement) */}
+          {index &&
+            pick(
+              "discipline",
+              fr ? "Toutes les disciplines" : "All subjects",
+              index.disciplines.flatMap((g) => [
+                { value: g.key, label: `${g.label} (${g.count})` },
+                ...g.divisions.map((d) => ({ value: d.key, label: `${d.label} (${d.count})`, indent: true })),
+              ]),
+              "w-[260px]",
+            )}
+          {index && index.years.length > 1 && pick("year", fr ? "Toutes les années" : "All years", index.years.map((y) => ({ value: y.label, label: `${y.label} (${y.count})` })), "w-[170px]")}
+          {index && index.languages.length > 1 && pick("language", fr ? "Toutes les langues" : "All languages", index.languages.map((l) => ({ value: l.key, label: `${l.label} (${l.count})` })), "w-[180px]")}
+          {index && pick("institution", fr ? "Tous les établissements" : "All institutions", index.institutions.map((i) => ({ value: i.label, label: `${i.label} (${i.count})` })), "w-[240px]")}
 
           {/* Author filter */}
           {authors.length > 0 && (

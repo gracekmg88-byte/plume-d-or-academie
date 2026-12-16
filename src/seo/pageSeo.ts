@@ -18,6 +18,7 @@ import {
   deweyText,
   languageLabel,
   type CatalogFields,
+  type DublinCoreRecord,
 } from "../lib/catalog";
 
 export const SITE_URL = "https://www.kmgbibliotheque.com";
@@ -319,6 +320,41 @@ export function publicationSeo(p: SeoPublication): SeoPage {
   };
 }
 
+// ─── Notice Dublin Core (moissonnage OAI-PMH) ───────────────────────────────
+/** Notice Dublin Core d'une publication : mêmes informations que les balises DC.* de la fiche. */
+export function publicationDublinCore(p: SeoPublication): DublinCoreRecord {
+  const url = absoluteUrl(buildPublicationPath({ id: p.id, title: p.title, category: p.category }));
+  const free = isFreeToRead() && p.access_level !== "premium";
+  const isThesis = p.category === "memoire" || p.category === "tfc";
+  const institution = clean(p.institution);
+  const faculty = clean(p.faculty);
+  const supervisor = clean(p.supervisor);
+  const isbn = isbnOf(p);
+  const pdfUrl = free && p.allow_download !== false && p.file_url && /^https:\/\//.test(p.file_url) ? p.file_url : null;
+  const abstract = clean(p.summary) || clean(p.description);
+  return {
+    title: clean(p.title),
+    creator: clean(p.author) || null,
+    contributors: supervisor ? [supervisor] : [],
+    subjects: catalogSubjects(p),
+    description: abstract ? clamp(abstract, 4000) : null,
+    publisher: isThesis && institution
+      ? (faculty ? `${institution}, ${faculty}` : institution)
+      : p.category === "livre" ? catalogPublisher(p) : SITE_NAME,
+    date: catalogYear(p),
+    type: dcTypeOf(p.category),
+    format: "application/pdf",
+    identifiers: [
+      url,
+      ...(pdfUrl ? [pdfUrl] : []),
+      ...(p.publication_number ? [p.publication_number] : []),
+      ...(isbn ? [`ISBN ${isbn}`] : []),
+    ],
+    language: clean(p.language) || "fr",
+    rights: free ? "info:eu-repo/semantics/openAccess" : "info:eu-repo/semantics/restrictedAccess",
+  };
+}
+
 // ─── Page auteur ────────────────────────────────────────────────────────────
 /** Regroupe les publications par auteur (clé = slug, comme l'URL /auteur/<slug>). */
 export function groupByAuthor(pubs: SeoPublication[]): Map<string, { name: string; pubs: SeoPublication[] }> {
@@ -506,6 +542,7 @@ export const STATIC_SITEMAP_PAGES: Array<{ path: string; changefreq: string; pri
   { path: "/contact", changefreq: "monthly", priority: "0.5" },
   { path: "/depot-memoire", changefreq: "monthly", priority: "0.6" },
   { path: "/guide-auteur", changefreq: "monthly", priority: "0.7" },
+  { path: "/catalogue", changefreq: "weekly", priority: "0.8" },
   { path: "/verification", changefreq: "monthly", priority: "0.4" },
   { path: "/abonnement", changefreq: "monthly", priority: "0.5" },
   { path: "/confidentialite", changefreq: "yearly", priority: "0.3" },

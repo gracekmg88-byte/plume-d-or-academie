@@ -2,8 +2,8 @@ import { useState, useMemo, useEffect, useCallback, useRef } from "react";
 
 
 
-import { useSearchParams, useNavigate, useLocation } from "react-router-dom";
-import { BookOpen, WifiOff, RefreshCw, FolderDown, ChevronLeft, ChevronRight } from "lucide-react";
+import { useSearchParams, useNavigate, useLocation, Link } from "react-router-dom";
+import { BookOpen, WifiOff, RefreshCw, FolderDown, ChevronLeft, ChevronRight, Library } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Layout } from "@/components/layout/Layout";
@@ -21,6 +21,7 @@ import { useLibraryLayout } from "@/hooks/useLibraryLayout";
 import { usePublicationsRealtime } from "@/hooks/usePublicationsRealtime";
 import { SEO } from "@/components/seo/SEO";
 import { deweyText } from "@/lib/catalog";
+import { buildCatalogIndex, matchesCatalogFilters, type IndexablePublication } from "@/lib/catalog-index";
 import heroBiblioImage from "@/assets/hero-bibliotheque.webp";
 
 type Category = "all" | "livre" | "memoire" | "tfc" | "article";
@@ -37,7 +38,14 @@ export default function Bibliotheque() {
 
   const [category, setCategory] = useState<Category>(initialCategory);
   const [search, setSearch] = useState(initialSearch);
-  const [filters, setFilters] = useState<AdvancedFilterValues>({ author: initialAuthor, sortBy: initialSort });
+  const [filters, setFilters] = useState<AdvancedFilterValues>({
+    author: initialAuthor,
+    sortBy: initialSort,
+    discipline: searchParams.get("discipline") || "",
+    year: searchParams.get("annee") || "",
+    language: searchParams.get("langue") || "",
+    institution: searchParams.get("etablissement") || "",
+  });
   const [currentPage, setCurrentPage] = useState(initialPage);
   const ITEMS_PER_PAGE = 12;
   const isOnline = useOnlineStatus();
@@ -77,6 +85,12 @@ export default function Bibliotheque() {
   // Disposition pas encore connue : squelette plutôt qu'une grille qui changerait aussitôt.
   const actualLoading = (isOnline ? isLoading : offlineLoading) || !layoutReady;
 
+  // Index du catalogue (disciplines, années, langues, établissements présents) pour les filtres.
+  const catalogIndex = useMemo(
+    () => buildCatalogIndex(((sourceData as unknown as IndexablePublication[] | undefined) ?? []).filter(Boolean)),
+    [sourceData],
+  );
+
   // Extract unique authors for filter dropdown
   const authors = useMemo(() => {
     const data = sourceData as Array<{ author: string }> | undefined;
@@ -105,6 +119,17 @@ export default function Bibliotheque() {
     // Author filter
     if (filters.author) {
       filtered = filtered.filter((p) => p.author === filters.author);
+    }
+    // Catalogage : discipline (Dewey), année, langue, établissement
+    if (filters.discipline || filters.year || filters.language || filters.institution) {
+      filtered = filtered.filter((p) =>
+        matchesCatalogFilters(p as unknown as IndexablePublication, {
+          discipline: filters.discipline,
+          year: filters.year,
+          language: filters.language,
+          institution: filters.institution,
+        }),
+      );
     }
     // Sorting
     filtered.sort((a, b) => {
@@ -151,6 +176,10 @@ export default function Bibliotheque() {
     set("categorie", category === "all" ? null : category);
     set("q", search.trim() || null);
     set("auteur", filters.author || null);
+    set("discipline", filters.discipline || null);
+    set("annee", filters.year || null);
+    set("langue", filters.language || null);
+    set("etablissement", filters.institution || null);
     set("tri", filters.sortBy && filters.sortBy !== "date_desc" ? filters.sortBy : null);
     set("page", currentPage > 1 ? String(currentPage) : null);
     if (next.toString() !== searchParams.toString()) {
@@ -222,6 +251,12 @@ export default function Bibliotheque() {
             <p className="text-secondary-foreground/80 text-lg leading-relaxed">
               {t("library.description")}
             </p>
+            <Link
+              to="/catalogue"
+              className="mt-4 inline-flex items-center gap-2 text-sm font-medium text-amber-400 hover:text-amber-300 underline-offset-4 hover:underline"
+            >
+              <Library className="h-4 w-4" /> {t("catalog.browse")}
+            </Link>
           </div>
         </div>
       </section>
@@ -244,7 +279,7 @@ export default function Bibliotheque() {
             <SearchBar value={search} onChange={setSearch} />
           </div>
           <div className="mt-3">
-            <AdvancedFilters values={filters} onChange={setFilters} authors={authors} />
+            <AdvancedFilters values={filters} onChange={setFilters} authors={authors} index={catalogIndex} />
           </div>
         </div>
       </section>
