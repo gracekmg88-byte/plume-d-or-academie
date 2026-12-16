@@ -1,4 +1,5 @@
 import { Component, ErrorInfo, ReactNode } from "react";
+import { repairAndReload } from "@/lib/chunk-repair";
 
 interface Props {
   children: ReactNode;
@@ -22,6 +23,8 @@ export class ErrorBoundary extends Component<Props, State> {
 
   componentDidCatch(error: Error, info: ErrorInfo) {
     console.error("[ErrorBoundary] Caught:", error, info);
+    // Morceau de l'application mal mémorisé par le navigateur : réparation automatique.
+    void repairAndReload(error);
     this.props.onError?.(error, info);
     this.setState((s) => ({ errorCount: s.errorCount + 1 }));
   }
