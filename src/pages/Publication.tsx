@@ -1,6 +1,6 @@
 import { useEffect, useCallback, useState, useMemo, useRef, useLayoutEffect } from "react";
 import { useParams, Link, useSearchParams, useLocation, useNavigate, Navigate } from "react-router-dom";
-import { ArrowLeft, Book, FileText, GraduationCap, Newspaper, Eye, Calendar, User, Lock, Download, WifiOff, CheckCircle, Heart, Loader2 } from "lucide-react";
+import { ArrowLeft, Book, FileText, GraduationCap, Newspaper, Eye, Calendar, User, Lock, Download, WifiOff, CheckCircle, Heart, Loader2, Crown } from "lucide-react";
 import { Layout } from "@/components/layout/Layout";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -300,6 +300,8 @@ export default function Publication() {
     return { code: "premium_required" as const, message: "Ce document est réservé aux abonnés Premium." };
   })();
   const readingDenied: { code: string; message: string } | null = serverDenied ?? predictedDenied;
+  // Ouvrage réservé aux abonnés : aperçu gratuit des premières pages, délivré par le serveur.
+  const preview = serverDenied?.preview ?? null;
   // « Connectez-vous… » affiché : le lecteur va sans doute toucher « Se connecter » → bouton Google préchargé.
   useEffect(() => {
     if (readingDenied?.code === "login_required") void import("@/lib/google-gsi").then((m) => m.preloadGoogleSignIn());
@@ -799,8 +801,31 @@ export default function Publication() {
               </div>
             )}
 
+            {/* Aperçu gratuit : les premières pages d'un ouvrage réservé aux abonnés */}
+            {!pdfUrl && readingDenied && preview && (
+              <div className="mt-8" id="document-viewer">
+                <h2 className="font-serif text-xl font-semibold text-foreground mb-2">{t("pub.document")}</h2>
+                <div className="mb-3 rounded-lg border border-amber-500/40 bg-amber-500/5 px-3 py-2 text-sm flex items-start gap-2">
+                  <Crown className="h-4 w-4 text-amber-600 mt-0.5 shrink-0" />
+                  <span>
+                    <span className="font-medium">Aperçu gratuit :</span> lisez les {preview.pages} premières pages
+                    {preview.totalPages ? <> sur {preview.totalPages}</> : null}. La suite est réservée aux abonnés.
+                  </span>
+                </div>
+                <ProtectedPdfViewer
+                  fileUrl={preview.url}
+                  title={displayPub.title}
+                  initialPage={1}
+                  fullPageCount={preview.totalPages}
+                  onSourceError={() => { void readingUrlQuery.refetch(); }}
+                  endPanel={<PreviewPaywall />}
+                />
+                <div className="mt-4"><PreviewPaywall compact /></div>
+              </div>
+            )}
+
             {/* Lecture refusée par le serveur (livre réservé aux abonnés) */}
-            {!pdfUrl && readingDenied && (
+            {!pdfUrl && readingDenied && !preview && (
               <div className="mt-8 rounded-xl border border-amber-500/40 bg-amber-500/5 p-6 text-center" id="document-viewer">
                 <Lock className="h-8 w-8 mx-auto text-amber-600 mb-3" />
                 <p className="font-semibold text-foreground mb-1">{readingDenied.message}</p>
@@ -882,5 +907,28 @@ export default function Publication() {
         </div>
       </div>
     </Layout>
+  );
+}
+
+/** Fin de l'aperçu gratuit : invitation à s'abonner pour lire la suite. */
+function PreviewPaywall({ compact }: { compact?: boolean }) {
+  return (
+    <div className={compact
+      ? "rounded-xl border border-amber-500/40 bg-amber-500/5 p-4 flex flex-col sm:flex-row sm:items-center gap-3 justify-between"
+      : "max-w-md text-center space-y-4"}>
+      {!compact && <Crown className="h-10 w-10 text-amber-500 mx-auto" />}
+      <div className={compact ? "text-sm" : "space-y-2"}>
+        <p className={compact ? "font-medium" : "font-serif text-xl font-semibold text-foreground"}>
+          Vous appréciez cet ouvrage ?
+        </p>
+        <p className="text-sm text-muted-foreground">
+          Découvrez son contenu intégral en souscrivant à un abonnement. Profitez d'un accès complet à cet ouvrage
+          ainsi qu'aux autres ressources réservées à nos abonnés.
+        </p>
+      </div>
+      <Button asChild className="gap-2 shrink-0">
+        <Link to="/abonnement/payer"><Crown className="h-4 w-4" />S'abonner pour continuer la lecture</Link>
+      </Button>
+    </div>
   );
 }

@@ -1193,6 +1193,9 @@ export type Database = {
       }
       publications: {
         Row: {
+          preview_file_path: string | null
+          preview_pages: number | null
+          preview_total_pages: number | null
           access_level: string
           allow_download: boolean
           author: string
@@ -1228,6 +1231,9 @@ export type Database = {
           supervisor: string | null
         }
         Insert: {
+          preview_file_path?: string | null
+          preview_pages?: number | null
+          preview_total_pages?: number | null
           access_level?: string
           allow_download?: boolean
           author: string
@@ -1263,6 +1269,9 @@ export type Database = {
           supervisor?: string | null
         }
         Update: {
+          preview_file_path?: string | null
+          preview_pages?: number | null
+          preview_total_pages?: number | null
           access_level?: string
           allow_download?: boolean
           author?: string

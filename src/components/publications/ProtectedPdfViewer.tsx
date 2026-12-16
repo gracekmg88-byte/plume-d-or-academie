@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { useState, useCallback, useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
 import { Document, Page } from "react-pdf";
 import "react-pdf/dist/esm/Page/AnnotationLayer.css";
 import "react-pdf/dist/esm/Page/TextLayer.css";
@@ -21,6 +21,10 @@ interface ProtectedPdfViewerProps {
   /** Page réellement affichée (0 tant que le document n'est pas chargé ou en cas d'erreur) :
    *  sert au suivi des pages lues du programme auteurs. N'influence pas l'affichage. */
   onDisplayedPage?: (page: number) => void;
+  /** Aperçu : panneau affiché quand on avance après la dernière page (ex. « S'abonner pour continuer »). */
+  endPanel?: ReactNode;
+  /** Aperçu : nombre total de pages de l'ouvrage complet, affiché dans le compteur. */
+  fullPageCount?: number | null;
 }
 
 const FULLSCREEN_PREF_PREFIX = "pdfViewer:fullscreen:";
@@ -49,7 +53,7 @@ type View = { dx: number; dy: number; r: number };
 type Gesture = { d0: number; m0: { x: number; y: number }; base: View; L: number; T: number };
 const IDENTITY: View = { dx: 0, dy: 0, r: 1 };
 
-export function ProtectedPdfViewer({ fileUrl, title, initialPage, onPageChange, onSourceError, onDisplayedPage }: ProtectedPdfViewerProps) {
+export function ProtectedPdfViewer({ fileUrl, title, initialPage, onPageChange, onSourceError, onDisplayedPage, endPanel, fullPageCount }: ProtectedPdfViewerProps) {
   // Appli Android : captures d'écran bloquées tant que le lecteur est affiché.
   useBlockScreenCapture();
   const prefKey = useMemo(() => `${FULLSCREEN_PREF_PREFIX}${stablePdfKey(fileUrl)}`, [fileUrl]);
@@ -80,6 +84,10 @@ export function ProtectedPdfViewer({ fileUrl, title, initialPage, onPageChange, 
   }, [initialPage, pageKey]);
 
   const [numPages, setNumPages] = useState<number>(0);
+  // Aperçu : panneau de fin affiché après la dernière page disponible.
+  const [showEnd, setShowEnd] = useState(false);
+  const endPanelRef = useRef<ReactNode>(endPanel);
+  endPanelRef.current = endPanel;
   const [currentPage, setCurrentPage] = useState(initialResolvedPage);
   // Rendu « double tampon » : la page affichée (front) reste visible pendant que la même page est
   // redessinée nette à la nouvelle échelle dans un calque caché ; on bascule quand il est prêt.
@@ -595,6 +603,8 @@ export function ProtectedPdfViewer({ fileUrl, title, initialPage, onPageChange, 
       if (e.touches.length > 0) { springBack(); return; }
       const dt = Math.max(1, performance.now() - cur.t0);
       const dist = Math.abs(cur.dx);
+      // Aperçu : glisser vers la page suivante après la dernière page ouvre le panneau de fin.
+      if (cur.blocked && cur.dx < 0 && endPanelRef.current && dist > SWIPE_MIN_PX) { springBack(); setShowEnd(true); return; }
       const commit = !cur.blocked && (dist > SWIPE_MIN_PX || (dist > 25 && dist / dt > 0.4));
       if (!commit) { springBack(); return; }
       // Validé : la page sort du côté du geste, la suivante entre par l'autre côté une fois dessinée.
@@ -911,12 +921,14 @@ export function ProtectedPdfViewer({ fileUrl, title, initialPage, onPageChange, 
   }, []);
 
   const goToPrev = () => {
+    if (showEnd) { setShowEnd(false); return; }
     if (currentPage > 1) lockHeight();
     const next = Math.max(1, currentPageRef.current - 1);
     setCurrentPage(next);
     onPageChange?.(next);
   };
   const goToNext = () => {
+    if (endPanel && numPages > 0 && currentPageRef.current >= numPages) { setShowEnd(true); return; }
     if (currentPage < numPages) lockHeight();
     const next = Math.min(numPages, currentPageRef.current + 1);
     setCurrentPage(next);
@@ -1010,9 +1022,9 @@ export function ProtectedPdfViewer({ fileUrl, title, initialPage, onPageChange, 
             <ChevronLeft className="h-4 w-4" />
           </Button>
           <span className="text-sm text-muted-foreground min-w-[70px] text-center">
-            {currentPage} / {numPages || "…"}
+            {showEnd ? (numPages || "…") : currentPage} / {fullPageCount || numPages || "…"}
           </span>
-          <Button variant="ghost" size="icon" onClick={goToNext} disabled={currentPage >= numPages} className="h-8 w-8">
+          <Button variant="ghost" size="icon" onClick={goToNext} disabled={showEnd || (!endPanel && currentPage >= numPages)} className="h-8 w-8">
             <ChevronRight className="h-4 w-4" />
           </Button>
         </div>
@@ -1161,6 +1173,13 @@ export function ProtectedPdfViewer({ fileUrl, title, initialPage, onPageChange, 
         </div>
         )}
       </div>
+
+      {/* Aperçu terminé : message par-dessus la zone de lecture (la barre d'outils reste accessible). */}
+      {showEnd && endPanel && (
+        <div className="absolute inset-x-0 bottom-0 top-12 z-30 flex items-center justify-center bg-background/95 backdrop-blur-sm p-4 overflow-auto">
+          {endPanel}
+        </div>
+      )}
 
       {/* Watermark */}
       <div

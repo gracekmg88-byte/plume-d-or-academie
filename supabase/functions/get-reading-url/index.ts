@@ -50,7 +50,7 @@ Deno.serve(async (req) => {
 
     const { data: pub, error: pubErr } = await admin
       .from("publications")
-      .select("id, is_published, access_level, file_url, premium_file_path")
+      .select("id, is_published, access_level, file_url, premium_file_path, preview_file_path, preview_pages, preview_total_pages, page_count")
       .eq("id", publicationId)
       .maybeSingle();
     if (pubErr) throw pubErr;
@@ -72,10 +72,23 @@ Deno.serve(async (req) => {
     const enforced = setting?.value === "true";
 
     if (enforced && !isAdmin) {
-      if (!userId) return json({ error: "Connectez-vous pour lire ce document réservé aux abonnés.", code: "login_required" }, 401);
+      // Lecture complète refusée : on joint, s'il existe, l'aperçu gratuit (premières pages seulement).
+      const denied = async (error: string, code: string, status: number) => {
+        const extra: Record<string, unknown> = {};
+        if (pub.preview_file_path) {
+          const { data: p } = await admin.storage.from("premium-files").createSignedUrl(pub.preview_file_path, SIGNED_URL_SECONDS);
+          if (p?.signedUrl) {
+            extra.preview_url = p.signedUrl;
+            extra.preview_pages = pub.preview_pages;
+            extra.total_pages = pub.preview_total_pages ?? pub.page_count;
+          }
+        }
+        return json({ error, code, ...extra }, status);
+      };
+      if (!userId) return await denied("Connectez-vous pour lire ce document réservé aux abonnés.", "login_required", 401);
       const { data: premium, error: rpcErr } = await admin.rpc("user_has_premium", { _user_id: userId });
       if (rpcErr) throw rpcErr;
-      if (!premium) return json({ error: "Ce document est réservé aux abonnés Premium.", code: "premium_required" }, 403);
+      if (!premium) return await denied("Ce document est réservé aux abonnés Premium.", "premium_required", 403);
     }
 
     if (!pub.premium_file_path) {

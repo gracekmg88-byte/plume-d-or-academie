@@ -13,17 +13,31 @@ export type PaymentEventRow = Tables<"payment_events">;
 
 /** Erreur renvoyée par get-reading-url quand la lecture est refusée. */
 export class ReadingAccessError extends Error {
-  constructor(message: string, public code: "login_required" | "premium_required" | "other") {
+  constructor(
+    message: string,
+    public code: "login_required" | "premium_required" | "other",
+    /** Aperçu gratuit (premières pages) délivré par le serveur, s'il existe. */
+    public preview: ReadingPreview | null = null,
+  ) {
     super(message);
   }
 }
 
-async function functionError(error: unknown): Promise<{ message: string; code?: string }> {
+export interface ReadingPreview {
+  url: string;
+  pages: number;
+  totalPages: number | null;
+}
+
+async function functionError(error: unknown): Promise<{ message: string; code?: string; preview?: ReadingPreview | null }> {
   const ctx = (error as { context?: Response })?.context;
   if (ctx && typeof ctx.json === "function") {
     try {
       const body = await ctx.json();
-      return { message: body?.error || "Erreur", code: body?.code };
+      const preview = typeof body?.preview_url === "string" && body.preview_url.startsWith("https://")
+        ? { url: body.preview_url, pages: Number(body.preview_pages) || 10, totalPages: Number(body.total_pages) || null }
+        : null;
+      return { message: body?.error || "Erreur", code: body?.code, preview };
     } catch {
       /* corps illisible */
     }
@@ -47,8 +61,8 @@ export function useReadingUrl(pub: { id: string; access_level?: string | null; f
       if (!premium) return pub.file_url;
       const { data, error } = await supabase.functions.invoke("get-reading-url", { body: { publication_id: pub.id } });
       if (error) {
-        const { message, code } = await functionError(error);
-        throw new ReadingAccessError(message, code === "login_required" || code === "premium_required" ? code : "other");
+        const { message, code, preview } = await functionError(error);
+        throw new ReadingAccessError(message, code === "login_required" || code === "premium_required" ? code : "other", preview ?? null);
       }
       return (data as { url?: string })?.url ?? null;
     },
