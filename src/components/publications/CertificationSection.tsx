@@ -46,8 +46,9 @@ export function CertificationSection({
   const [qrOpen, setQrOpen] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
 
-  const status = cert ? "certified" : certificationStatus || "not_certified";
-  const isCertified = !!cert;
+  const revoked = cert?.status === "revoked";
+  const status = revoked ? "revoked" : cert ? "certified" : certificationStatus || "not_certified";
+  const isCertified = !!cert && !revoked;
   const isPending = status === "pending" && !cert;
   const tpl = templateForCategory(publicationCategory);
 
@@ -99,8 +100,15 @@ export function CertificationSection({
         )}
       </div>
 
+      {revoked && (
+        <p className="text-sm text-destructive">
+          Le certificat de ce document a été révoqué et n'est plus valide.
+          {cert?.revocation_reason && <> Motif : {cert.revocation_reason}</>}
+        </p>
+      )}
+
       {/* Actions publiques */}
-      {cert && (
+      {cert && !revoked && (
         <div className="flex flex-wrap gap-2 pt-1">
           {cert.certificate_pdf_url && (
             <Button size="sm" variant="outline" asChild className="gap-2">
@@ -301,6 +309,10 @@ function StatusBadge({ status }: { status: string }) {
     pending: {
       label: "⏳ En attente",
       className: "bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/30",
+    },
+    revoked: {
+      label: "⛔ Certificat révoqué",
+      className: "bg-destructive/10 text-destructive border-destructive/30",
     },
     not_certified: {
       label: "Non certifié",

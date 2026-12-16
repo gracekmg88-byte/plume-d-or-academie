@@ -1,7 +1,7 @@
 import { useState, useMemo } from "react";
 import { Link } from "react-router-dom";
 import { BACK_TO_DASHBOARD_STATE } from "@/lib/admin-nav";
-import { ShieldCheck, Search, Download, ExternalLink, ArrowLeft, RefreshCw, Loader2 } from "lucide-react";
+import { ShieldCheck, ShieldOff, Search, Download, ExternalLink, ArrowLeft, RefreshCw, Loader2, Trash2, Undo2 } from "lucide-react";
 import { Layout } from "@/components/layout/Layout";
 import { SEO } from "@/components/seo/SEO";
 import { Input } from "@/components/ui/input";
@@ -9,7 +9,12 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useAuth } from "@/hooks/useAuth";
-import { useRecentCertificates, useGenerateCertificate } from "@/hooks/useCertificate";
+import { useRecentCertificates, useGenerateCertificate, useCertificateAction, isRevoked, type Certificate } from "@/hooks/useCertificate";
+import {
+  Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
+} from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
@@ -20,6 +25,26 @@ export default function AdminCertificates() {
   const regenerate = useGenerateCertificate();
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [q, setQ] = useState("");
+  const certAction = useCertificateAction();
+  const [revoking, setRevoking] = useState<Certificate | null>(null);
+  const [reason, setReason] = useState("");
+  const [deleting, setDeleting] = useState<Certificate | null>(null);
+  const [confirmText, setConfirmText] = useState("");
+
+  const runRevoke = async () => {
+    if (!revoking) return;
+    try {
+      await certAction.mutateAsync({ action: "revoke", publicationId: revoking.publication_id, reason });
+      setRevoking(null); setReason("");
+    } catch { /* message affiché par le hook */ }
+  };
+  const runDelete = async () => {
+    if (!deleting) return;
+    try {
+      await certAction.mutateAsync({ action: "delete", publicationId: deleting.publication_id, confirm: confirmText });
+      setDeleting(null); setConfirmText("");
+    } catch { /* message affiché par le hook */ }
+  };
 
   const handleDownload = async (url: string, certNumber: string, id: string) => {
     try {
@@ -88,7 +113,10 @@ export default function AdminCertificates() {
           <ShieldCheck className="h-8 w-8 text-emerald-500" />
           <div>
             <h1 className="font-serif text-2xl md:text-3xl font-bold">Registre des certificats</h1>
-            <p className="text-sm text-muted-foreground">{certs.length} certificat{certs.length > 1 ? "s" : ""} émis</p>
+            <p className="text-sm text-muted-foreground">
+              {certs.length} certificat{certs.length > 1 ? "s" : ""} émis
+              {certs.some(isRevoked) && <> · {certs.filter(isRevoked).length} révoqué(s)</>}
+            </p>
           </div>
         </div>
 
@@ -129,7 +157,16 @@ export default function AdminCertificates() {
                 {filtered.map((c) => (
                   <li key={c.id} className="p-4 flex items-start justify-between gap-3 hover:bg-accent/30">
                     <div className="min-w-0 flex-1">
-                      <p className="font-medium truncate">{c.publication_title}</p>
+                      <p className="font-medium truncate">
+                        {isRevoked(c) && <Badge variant="destructive" className="mr-2 text-[10px] align-middle">Révoqué</Badge>}
+                        {c.publication_title}
+                      </p>
+                      {isRevoked(c) && (
+                        <p className="text-xs text-destructive mt-0.5">
+                          Révoqué le {format(new Date(c.revoked_at ?? c.created_at), "d MMM yyyy", { locale: fr })}
+                          {c.revocation_reason && <> — {c.revocation_reason}</>}
+                        </p>
+                      )}
                       <p className="text-xs text-muted-foreground truncate">par {c.publication_author}</p>
                       <div className="flex flex-wrap gap-1.5 mt-1.5 items-center text-xs">
                         <Badge variant="outline" className="font-mono text-[10px]">{c.certificate_number}</Badge>
@@ -156,7 +193,7 @@ export default function AdminCertificates() {
                           )}
                         </Button>
                       ) : null}
-                      <Button
+                      {!isRevoked(c) && <Button
                         size="icon"
                         variant="ghost"
                         title={c.certificate_pdf_url ? "Régénérer le PDF" : "Générer le PDF"}
@@ -172,6 +209,21 @@ export default function AdminCertificates() {
                         ) : (
                           <RefreshCw className="h-4 w-4" />
                         )}
+                      </Button>}
+                      {isRevoked(c) ? (
+                        <Button size="icon" variant="ghost" title="Rétablir le certificat" disabled={certAction.isPending}
+                          onClick={() => certAction.mutate({ action: "restore", publicationId: c.publication_id })}>
+                          <Undo2 className="h-4 w-4" />
+                        </Button>
+                      ) : (
+                        <Button size="icon" variant="ghost" title="Révoquer le certificat" className="text-amber-600"
+                          onClick={() => { setRevoking(c); setReason(""); }}>
+                          <ShieldOff className="h-4 w-4" />
+                        </Button>
+                      )}
+                      <Button size="icon" variant="ghost" title="Supprimer définitivement" className="text-destructive"
+                        onClick={() => { setDeleting(c); setConfirmText(""); }}>
+                        <Trash2 className="h-4 w-4" />
                       </Button>
                       <Button size="icon" variant="ghost" asChild title="Vérifier">
                         <Link to={`/verify/${c.certificate_number}`} target="_blank">
@@ -186,6 +238,53 @@ export default function AdminCertificates() {
             )}
           </CardContent>
         </Card>
+
+        <Dialog open={!!revoking} onOpenChange={(o) => !o && !certAction.isPending && setRevoking(null)}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Révoquer le certificat {revoking?.certificate_number} ?</DialogTitle>
+              <DialogDescription>
+                « {revoking?.publication_title} ». Le certificat ne sera plus valide : la page de vérification et le QR code
+                afficheront « Certificat révoqué » avec le motif ci-dessous (visible publiquement). Le PDF ne sera plus
+                téléchargeable. Vous pourrez le rétablir plus tard.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-1.5">
+              <Label htmlFor="revoke-reason">Motif de la révocation *</Label>
+              <Textarea id="revoke-reason" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} rows={3}
+                placeholder="Ex. : plagiat avéré, ouvrage retiré à la demande de l'auteur, erreur d'attribution…" />
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setRevoking(null)} disabled={certAction.isPending}>Annuler</Button>
+              <Button variant="destructive" onClick={runRevoke} disabled={certAction.isPending || reason.trim().length < 5}>
+                {certAction.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Révoquer
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        <Dialog open={!!deleting} onOpenChange={(o) => !o && !certAction.isPending && setDeleting(null)}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Supprimer définitivement le certificat ?</DialogTitle>
+              <DialogDescription>
+                « {deleting?.publication_title} ». Le certificat, son PDF et son QR code seront effacés : la vérification
+                répondra « Certificat introuvable ». Cette action est irréversible. Pour garder une trace, préférez la révocation.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-1.5">
+              <Label htmlFor="delete-confirm">Recopiez le numéro <span className="font-mono font-semibold">{deleting?.certificate_number}</span> pour confirmer</Label>
+              <Input id="delete-confirm" value={confirmText} onChange={(e) => setConfirmText(e.target.value)} autoComplete="off" />
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setDeleting(null)} disabled={certAction.isPending}>Annuler</Button>
+              <Button variant="destructive" onClick={runDelete}
+                disabled={certAction.isPending || confirmText.trim().toUpperCase() !== deleting?.certificate_number.toUpperCase()}>
+                {certAction.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Supprimer définitivement
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </div>
     </Layout>
   );

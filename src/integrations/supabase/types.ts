@@ -625,6 +625,9 @@ export type Database = {
       }
       certificates: {
         Row: {
+          revocation_reason: string | null
+          revoked_at: string | null
+          revoked_by: string | null
           certificate_number: string
           certificate_pdf_url: string | null
           created_at: string
@@ -643,6 +646,9 @@ export type Database = {
           verification_url: string
         }
         Insert: {
+          revocation_reason?: string | null
+          revoked_at?: string | null
+          revoked_by?: string | null
           certificate_number: string
           certificate_pdf_url?: string | null
           created_at?: string
@@ -661,6 +667,9 @@ export type Database = {
           verification_url: string
         }
         Update: {
+          revocation_reason?: string | null
+          revoked_at?: string | null
+          revoked_by?: string | null
           certificate_number?: string
           certificate_pdf_url?: string | null
           created_at?: string

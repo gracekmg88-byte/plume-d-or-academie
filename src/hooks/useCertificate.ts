@@ -17,7 +17,12 @@ export interface Certificate {
   publication_date: string;
   issued_at: string;
   created_at: string;
+  revoked_at?: string | null;
+  revocation_reason?: string | null;
 }
+
+/** Un certificat révoqué n'est plus valide. */
+export const isRevoked = (c: Pick<Certificate, "status"> | null | undefined) => c?.status === "revoked";
 
 export function useCertificate(publicationId?: string) {
   return useQuery({
@@ -115,5 +120,45 @@ export function useCertificatesCount() {
       if (error) throw error;
       return count ?? 0;
     },
+  });
+}
+
+type CertificateAction =
+  | { action: "revoke"; publicationId: string; reason: string }
+  | { action: "restore"; publicationId: string }
+  | { action: "delete"; publicationId: string; confirm: string };
+
+/** Révoquer, rétablir ou supprimer définitivement un certificat (administrateurs uniquement, contrôlé par le serveur). */
+export function useCertificateAction() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: CertificateAction) => {
+      const { data, error } = await supabase.functions.invoke("generate-certificate", {
+        body: {
+          action: input.action,
+          publication_id: input.publicationId,
+          reason: input.action === "revoke" ? input.reason : undefined,
+          confirm: input.action === "delete" ? input.confirm : undefined,
+        },
+      });
+      if (error) {
+        const ctx = (error as { context?: Response }).context;
+        const body = ctx && typeof ctx.json === "function" ? await ctx.json().catch(() => null) : null;
+        throw new Error(body?.error || error.message);
+      }
+      if ((data as { error?: string })?.error) throw new Error((data as { error: string }).error);
+      return input;
+    },
+    onSuccess: (input) => {
+      toast.success(
+        input.action === "revoke" ? "Certificat révoqué" : input.action === "restore" ? "Certificat rétabli" : "Certificat supprimé",
+      );
+      qc.invalidateQueries({ queryKey: ["certificate", input.publicationId] });
+      qc.invalidateQueries({ queryKey: ["certificate-by-number"] });
+      qc.invalidateQueries({ queryKey: ["recent-certificates"] });
+      qc.invalidateQueries({ queryKey: ["certificates-count"] });
+      qc.invalidateQueries({ queryKey: ["publication", input.publicationId] });
+    },
+    onError: (e: Error) => toast.error("Action impossible", { description: e.message }),
   });
 }

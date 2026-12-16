@@ -37,6 +37,30 @@ async function nextAvailablePublicationNumber(admin: ReturnType<typeof createCli
   return `${prefix}${String(maxSeq + 1).padStart(3, "0")}`;
 }
 
+/** Clé de service (ancien format JWT ou nouveau sb_secret_…) : appels automatiques de la base. */
+async function isServiceKey(token: string): Promise<boolean> {
+  if (!token) return false;
+  if (token === SUPABASE_SERVICE_ROLE_KEY) return true;
+  if (!token.startsWith("sb_secret_") && !token.startsWith("eyJ")) return false;
+  try {
+    const r = await fetch(`${SUPABASE_URL}/auth/v1/admin/users?page=1&per_page=1`, {
+      headers: { apikey: token, Authorization: `Bearer ${token}` },
+    });
+    return r.ok;
+  } catch {
+    return false;
+  }
+}
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Retire le PDF et le QR code publics d'un certificat. */
+async function removeCertificateFiles(admin: ReturnType<typeof createClient>, certificateNumber: string) {
+  const { error } = await admin.storage.from("certificates")
+    .remove([`${certificateNumber}/certificate.pdf`, `${certificateNumber}/qr.png`]);
+  if (error) console.error("Suppression des fichiers du certificat :", error.message);
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
 
@@ -45,36 +69,88 @@ Deno.serve(async (req) => {
   let wasRegeneration = false;
 
   try {
-    const authHeader = req.headers.get("Authorization");
-    if (!authHeader) return json({ error: "Non authentifié" }, 401);
-
-    const userClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
-      global: { headers: { Authorization: authHeader } },
-    });
-    const { data: userData, error: userErr } = await userClient.auth.getUser();
-    if (userErr || !userData.user) return json({ error: "Session invalide" }, 401);
-    const userId = userData.user.id;
+    const authHeader = req.headers.get("Authorization") ?? "";
+    const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
+    if (!token) return json({ error: "Non authentifié" }, 401);
 
     const admin = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
-
-    const { data: roleRow } = await admin
-      .from("user_roles").select("role")
-      .eq("user_id", userId).eq("role", "admin").maybeSingle();
-    if (!roleRow) return json({ error: "Accès réservé aux administrateurs" }, 403);
-
     const body = await req.json().catch(() => ({}));
+
+    // Appel automatique de la base (clé de service) : seulement la régénération après modification.
+    const service = await isServiceKey(token);
+    let userId: string | null = null;
+    if (service) {
+      userId = UUID_RE.test(body?.requested_by ?? "") ? body.requested_by : null;
+    } else {
+      const userClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+        global: { headers: { Authorization: `Bearer ${token}` } },
+      });
+      const { data: userData, error: userErr } = await userClient.auth.getUser();
+      if (userErr || !userData.user) return json({ error: "Session invalide" }, 401);
+      userId = userData.user.id;
+      const { data: roleRow } = await admin
+        .from("user_roles").select("role")
+        .eq("user_id", userId).eq("role", "admin").maybeSingle();
+      if (!roleRow) return json({ error: "Accès réservé aux administrateurs" }, 403);
+    }
+
+    const action = service ? "generate" : (["revoke", "restore", "delete"].includes(body?.action) ? body.action : "generate");
     publicationId = body?.publication_id;
-    const regenerate = body?.regenerate === true;
+    const regenerate = body?.regenerate === true || action === "restore";
     wasRegeneration = regenerate;
-    if (!publicationId || typeof publicationId !== "string") {
+    if (!publicationId || typeof publicationId !== "string" || !UUID_RE.test(publicationId)) {
       return json({ error: "publication_id requis" }, 400);
     }
 
     const { data: existing } = await admin
       .from("certificates").select("*")
       .eq("publication_id", publicationId).maybeSingle();
-    if (existing && !regenerate) {
-      return json({ error: "Cette publication possède déjà un certificat", certificate: existing }, 409);
+
+    const audit = async (what: string, recordId: string, value: string | null) => {
+      if (!userId) return;
+      await admin.from("audit_log").insert({ user_id: userId, action: what, table_name: "certificates", record_id: recordId, new_value: value });
+    };
+
+    // ---------------------------------------------------------------- révocation / suppression
+    if (action === "revoke") {
+      if (!existing) return json({ error: "Aucun certificat pour ce document" }, 404);
+      if (existing.status === "revoked") return json({ error: "Ce certificat est déjà révoqué" }, 409);
+      const reason = String(body?.reason ?? "").trim().slice(0, 500);
+      if (reason.length < 5) return json({ error: "Indiquez le motif de la révocation" }, 400);
+      await removeCertificateFiles(admin, existing.certificate_number);
+      const { data: cert, error } = await admin.from("certificates").update({
+        status: "revoked", revocation_reason: reason, revoked_by: userId, revoked_at: new Date().toISOString(),
+        certificate_pdf_url: null, qr_code_url: null,
+      }).eq("id", existing.id).select().single();
+      if (error) throw error;
+      await admin.from("publications").update({ certification_status: "not_certified" }).eq("id", publicationId);
+      await audit("revoke_certificate", existing.id, `${existing.certificate_number} : ${reason}`);
+      return json({ success: true, certificate: cert });
+    }
+
+    if (action === "delete") {
+      if (!existing) return json({ error: "Aucun certificat pour ce document" }, 404);
+      if (String(body?.confirm ?? "").trim().toUpperCase() !== existing.certificate_number.toUpperCase()) {
+        return json({ error: "Confirmation incorrecte : recopiez le numéro du certificat" }, 400);
+      }
+      await removeCertificateFiles(admin, existing.certificate_number);
+      const { error } = await admin.from("certificates").delete().eq("id", existing.id);
+      if (error) throw error;
+      await admin.from("publications").update({ certification_status: "not_certified" }).eq("id", publicationId);
+      await audit("delete_certificate", existing.id, `${existing.certificate_number} / ${existing.publication_number} — ${existing.publication_title}`);
+      return json({ success: true, deleted: existing.certificate_number });
+    }
+
+    if (action === "restore") {
+      if (!existing) return json({ error: "Aucun certificat pour ce document" }, 404);
+      if (existing.status !== "revoked") return json({ error: "Ce certificat n'est pas révoqué" }, 409);
+    } else {
+      if (existing && !regenerate) {
+        return json({ error: "Cette publication possède déjà un certificat", certificate: existing }, 409);
+      }
+      if (existing?.status === "revoked") {
+        return json({ error: "Ce certificat est révoqué : rétablissez-le d'abord" }, 409);
+      }
     }
 
 
@@ -143,7 +219,9 @@ Deno.serve(async (req) => {
     const { error: qrUpErr } = await admin.storage.from("certificates")
       .upload(qrPath, qrBytes, { contentType: "image/png", upsert: true });
     if (qrUpErr) throw qrUpErr;
-    const qrCodeUrl = admin.storage.from("certificates").getPublicUrl(qrPath).data.publicUrl;
+    // Le paramètre ?v= force les navigateurs et le CDN à prendre la nouvelle version après une mise à jour.
+    const version = Date.now();
+    const qrCodeUrl = `${admin.storage.from("certificates").getPublicUrl(qrPath).data.publicUrl}?v=${version}`;
 
     // Choix du modèle selon catégorie
     const template = pickTemplate(pub.category);
@@ -166,7 +244,7 @@ Deno.serve(async (req) => {
     const { error: pdfUpErr } = await admin.storage.from("certificates")
       .upload(pdfPath, pdfBytes, { contentType: "application/pdf", upsert: true });
     if (pdfUpErr) throw pdfUpErr;
-    const certificatePdfUrl = admin.storage.from("certificates").getPublicUrl(pdfPath).data.publicUrl;
+    const certificatePdfUrl = `${admin.storage.from("certificates").getPublicUrl(pdfPath).data.publicUrl}?v=${version}`;
 
     let cert;
     if (existing) {
@@ -180,6 +258,7 @@ Deno.serve(async (req) => {
           publication_author: pub.author,
           publication_category: pub.category,
           publication_date: pub.created_at,
+          status: "certified",
           updated_at: new Date().toISOString(),
         }).eq("id", existing.id).select().single();
       if (updErr) throw updErr;
@@ -206,13 +285,9 @@ Deno.serve(async (req) => {
 
     await admin.from("publications").update({ certification_status: "certified" }).eq("id", publicationId);
 
-    await admin.from("audit_log").insert({
-      user_id: userId,
-      action: existing ? "regenerate_certificate" : "generate_certificate",
-      table_name: "certificates",
-      record_id: cert.id,
-      new_value: `${publicationNumber} / ${certificateNumber}`,
-    });
+    await audit(
+      action === "restore" ? "restore_certificate" : service ? "auto_update_certificate" : existing ? "regenerate_certificate" : "generate_certificate",
+      cert.id, `${publicationNumber} / ${certificateNumber}`);
 
     return json({ success: true, certificate: cert });
 

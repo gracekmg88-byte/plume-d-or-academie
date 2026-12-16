@@ -3,7 +3,7 @@ import { ShieldCheck, ShieldX, Download, ArrowLeft, Calendar, User, Tag, Hash, E
 import { Layout } from "@/components/layout/Layout";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { useCertificateByNumber } from "@/hooks/useCertificate";
+import { useCertificateByNumber, isRevoked } from "@/hooks/useCertificate";
 import { SEO } from "@/components/seo/SEO";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
@@ -43,6 +43,21 @@ export default function VerifyCertificate() {
             <p className="text-muted-foreground">
               Aucun certificat n'a été trouvé avec le numéro <span className="font-mono font-semibold">{number}</span>.
             </p>
+          </div>
+        ) : isRevoked(cert) ? (
+          <div className="rounded-2xl border border-destructive/30 bg-destructive/5 p-8 text-center space-y-4">
+            <ShieldX className="h-14 w-14 text-destructive mx-auto" />
+            <h1 className="font-serif text-2xl font-bold text-foreground">Certificat révoqué</h1>
+            <Badge variant="destructive">Non valide</Badge>
+            <p className="text-muted-foreground">
+              Le certificat <span className="font-mono font-semibold">{cert.certificate_number}</span> («&nbsp;{cert.publication_title}&nbsp;»)
+              a été révoqué par KMG Bibliothèque
+              {cert.revoked_at && <> le {format(new Date(cert.revoked_at), "d MMMM yyyy", { locale: fr })}</>}.
+              Il ne garantit plus l'authenticité de cette publication.
+            </p>
+            {cert.revocation_reason && (
+              <p className="text-sm"><span className="text-muted-foreground">Motif : </span>{cert.revocation_reason}</p>
+            )}
           </div>
         ) : (
           <div className="space-y-6">
