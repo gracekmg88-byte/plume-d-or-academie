@@ -46,7 +46,7 @@ export default function PublicationForm() {
     description: "",
     category: "livre" as "livre" | "memoire" | "tfc" | "article",
     is_published: false,
-    allow_download: true,
+    allow_download: false,
     is_featured: false,
   });
   // Catalogage bibliographique (notice de bibliothèque) : champs facultatifs.

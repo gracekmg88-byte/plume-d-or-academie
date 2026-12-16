@@ -77,6 +77,7 @@ const AdminCertificates = lazy(() => import("./pages/admin/AdminCertificates"));
 const AdminAuthors = lazy(() => import("./pages/admin/AdminAuthors"));
 const AdminPremium = lazy(() => import("./pages/admin/AdminPremium"));
 const AdminSeo = lazy(() => import("./pages/admin/AdminSeo"));
+const AdminDownloads = lazy(() => import("./pages/admin/AdminDownloads"));
 const Auteur = lazy(() => import("./pages/Auteur"));
 const AdminAuthLogs = lazy(() => import("./pages/admin/AdminAuthLogs"));
 const CatalogDiagnostic = lazy(() => import("./pages/CatalogDiagnostic"));
@@ -491,6 +492,7 @@ function AnimatedRoutes() {
           <Route path="/admin/authors" element={<AdminGuard><AdminAuthors /></AdminGuard>} />
           <Route path="/admin/premium" element={<AdminGuard><AdminPremium /></AdminGuard>} />
           <Route path="/admin/seo" element={<AdminGuard><AdminSeo /></AdminGuard>} />
+          <Route path="/admin/telechargements" element={<AdminGuard><AdminDownloads /></AdminGuard>} />
           <Route path="/admin/auth-logs" element={<AdminGuard><AdminAuthLogs /></AdminGuard>} />
           <Route path="/admin/espace-auteurs" element={<AdminGuard><AdminAuthorProgram /></AdminGuard>} />
           <Route path="*" element={<NotFound />} />

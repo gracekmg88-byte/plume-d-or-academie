@@ -222,9 +222,9 @@ export default function AdminSettings() {
                     <Download className="h-5 w-5 text-primary" />
                   </div>
                   <div>
-                    <h2 className="font-semibold text-foreground">Autoriser le téléchargement des documents</h2>
+                    <h2 className="font-semibold text-foreground">Téléchargements : arrêt d'urgence</h2>
                     <p className="text-sm text-muted-foreground">
-                      {allowDownloads ? "Les utilisateurs peuvent télécharger les documents" : "Documents en lecture seule uniquement"}
+                      {allowDownloads ? "Actifs : seuls les documents autorisés dans la section « Téléchargements » sont téléchargeables" : "Tous les téléchargements sont bloqués"}
                     </p>
                   </div>
                 </div>
@@ -342,9 +342,9 @@ export default function AdminSettings() {
                       <Download className="h-5 w-5 text-primary" />
                     </div>
                     <div>
-                      <h2 className="font-semibold text-foreground">Autoriser le téléchargement des documents</h2>
+                      <h2 className="font-semibold text-foreground">Téléchargements : arrêt d'urgence</h2>
                       <p className="text-sm text-muted-foreground">
-                        {allowDownloads ? "Les utilisateurs peuvent télécharger les documents" : "Documents en lecture seule uniquement"}
+                        {allowDownloads ? "Actifs : seuls les documents autorisés dans la section « Téléchargements » sont téléchargeables" : "Tous les téléchargements sont bloqués"}
                       </p>
                     </div>
                   </div>
