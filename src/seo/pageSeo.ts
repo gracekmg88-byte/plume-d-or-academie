@@ -343,8 +343,11 @@ export function notFoundSeo(path: string): SeoPage {
 /** Remplace les balises génériques du gabarit par celles de la page et place le contenu dans #root. */
 export function renderSeoHtml(template: string, page: SeoPage): string {
   const url = absoluteUrl(page.path);
+  // Les balises de la page prennent la place du <title> d'origine, en haut de l'en-tête et avant les
+  // icônes : certains aperçus de lien (WhatsApp sur tablette) s'arrêtent aux premières balises lues.
+  const SLOT = "<!--kmg-seo-slot-->";
   let html = template
-    .replace(/<title>[\s\S]*?<\/title>/i, "")
+    .replace(/<title>[\s\S]*?<\/title>/i, SLOT)
     .replace(/<meta\s+name="(description|keywords|robots)"[^>]*>/gi, "")
     .replace(/<link\s+rel="canonical"[^>]*>/gi, "")
     .replace(/<meta\s+property="og:[^"]*"[^>]*>/gi, "")
@@ -378,7 +381,7 @@ export function renderSeoHtml(template: string, page: SeoPage): string {
     .map((tag) => (tag.startsWith("<title>") ? tag : tag.replace(/^<(meta|link|script)\b/, "<$1 data-kmg-seo")))
     .join("\n    ");
 
-  html = html.replace("</head>", `    ${head}\n  </head>`);
+  html = html.includes(SLOT) ? html.replace(SLOT, head) : html.replace("</head>", `    ${head}\n  </head>`);
   // Le contenu est dans #root : lisible immédiatement par les robots ; l'écran de démarrage le
   // recouvre pour les visiteurs, puis React le remplace en montant l'application.
   html = html.replace(/<div id="root">[\s\S]*?<\/div>(?=\s*(<script|<\/body>|<noscript))/i, `<div id="root">${page.bodyHtml}</div>`);
