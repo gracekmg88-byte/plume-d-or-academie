@@ -128,6 +128,9 @@ export default function AdminDownloads() {
           site et dans les applications, dans la minute. Les documents Premium restent réservés aux abonnés.
         </p>
 
+        {globalLoading ? (
+          <div className="rounded-xl border bg-card p-4 flex justify-center"><Loader2 className="h-5 w-5 animate-spin text-primary" /></div>
+        ) : (
         <div className={cn("rounded-xl border p-4 flex flex-col sm:flex-row sm:items-center gap-3 justify-between",
           allowDownloads ? "bg-card" : "border-destructive/40 bg-destructive/5")}>
           <div>
@@ -148,6 +151,7 @@ export default function AdminDownloads() {
               onError: () => toast.error("Erreur lors de la mise à jour"),
             })} />
         </div>
+        )}
 
         <div className="grid grid-cols-3 gap-3 text-center">
           <div className="rounded-xl border bg-card p-3"><div className="text-2xl font-bold">{data.length}</div><div className="text-xs text-muted-foreground">documents</div></div>
