@@ -1,12 +1,15 @@
 // Bouton « Citer » de la fiche d'une publication : fenêtre avec la référence aux formats APA, ISO 690,
-// MLA et BibTeX, et un bouton pour la copier (texte brut, prêt à coller dans un mémoire).
+// MLA et BibTeX, la notice RIS et Dublin Core, et un bouton pour la copier (texte brut, prêt à coller
+// dans un mémoire). Sur le site, les notices BibTeX, RIS et Dublin Core se téléchargent aussi en fichier.
 import { Fragment, useMemo, useState } from "react";
-import { Check, Copy, Quote } from "lucide-react";
+import { Check, Copy, Download, Quote } from "lucide-react";
+import { Capacitor } from "@capacitor/core";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { toast } from "sonner";
-import { buildCitation, CITATION_FORMATS, type CitationFormat, type CitationInput } from "@/lib/citation";
+import { buildCitation, CITATION_FORMATS, NOTICE_FILES, type CitationFormat, type CitationInput } from "@/lib/citation";
+import { slugify } from "@/lib/slug";
 import { cn } from "@/lib/utils";
 
 async function copyText(text: string): Promise<boolean> {
@@ -52,8 +55,24 @@ export function CiteButton(props: Omit<CitationInput, "accessed">) {
   const citation = useMemo(
     () => buildCitation(format, props),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [format, props.title, props.author, props.category, props.createdAt, props.url, props.publicationNumber],
+    [format, props.title, props.author, props.category, props.createdAt, props.url, props.publicationNumber, JSON.stringify(props.catalog ?? null), props.abstract],
   );
+  const file = NOTICE_FILES[format];
+  // Téléchargement de fichier : site seulement (dans l'appli, la copie suffit et reste fiable).
+  const canDownload = !!file && !Capacitor.isNativePlatform();
+
+  const download = () => {
+    if (!file) return;
+    const blob = new Blob([citation.text], { type: `${file.mime};charset=utf-8` });
+    const href = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = href;
+    a.download = `notice-${slugify(props.title).slice(0, 60) || "kmg"}.${file.ext}`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(href), 1000);
+  };
 
   const copy = async () => {
     if (await copyText(citation.text)) {
@@ -74,7 +93,7 @@ export function CiteButton(props: Omit<CitationInput, "accessed">) {
         <DialogContent className="max-w-xl">
           <DialogHeader>
             <DialogTitle className="font-serif">{t("cite.title")}</DialogTitle>
-            <DialogDescription>{t("cite.help")}</DialogDescription>
+            <DialogDescription>{t("cite.help")} {t("cite.help2")}</DialogDescription>
           </DialogHeader>
           <div className="flex flex-wrap gap-1.5" role="tablist" aria-label={t("cite.title")}>
             {CITATION_FORMATS.map((f) => (
@@ -97,17 +116,24 @@ export function CiteButton(props: Omit<CitationInput, "accessed">) {
             data-testid="citation-text"
             className={cn(
               "rounded-lg border bg-muted/40 p-3 text-sm leading-relaxed break-words select-all",
-              format === "bibtex" && "font-mono text-xs whitespace-pre-wrap",
+              file && "font-mono text-xs whitespace-pre-wrap max-h-72 overflow-y-auto",
             )}
           >
             <WithItalic text={citation.text} italic={citation.italic} />
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs text-muted-foreground">{t("cite.note")}</p>
-            <Button size="sm" className="gap-1.5" onClick={copy}>
-              {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
-              {copied ? t("cite.copiedShort") : t("cite.copy")}
-            </Button>
+            <div className="flex gap-2">
+              {canDownload && (
+                <Button size="sm" variant="outline" className="gap-1.5" onClick={download}>
+                  <Download className="h-4 w-4" /> .{file!.ext}
+                </Button>
+              )}
+              <Button size="sm" className="gap-1.5" onClick={copy}>
+                {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+                {copied ? t("cite.copiedShort") : t("cite.copy")}
+              </Button>
+            </div>
           </div>
         </DialogContent>
       </Dialog>

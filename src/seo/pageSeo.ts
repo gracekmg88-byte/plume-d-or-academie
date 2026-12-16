@@ -9,6 +9,16 @@
 // le navigateur. Aucune information n'est inventée : tout vient de la table `publications`.
 import { buildAuthorPath, buildPublicationPath, slugify } from "../lib/slug";
 import { billingConfig } from "../config/billing";
+import {
+  catalogIsbn,
+  catalogPublisher,
+  catalogSubjects,
+  catalogYear,
+  cleanKeywords,
+  deweyText,
+  languageLabel,
+  type CatalogFields,
+} from "../lib/catalog";
 
 export const SITE_URL = "https://www.kmgbibliotheque.com";
 export const SITE_NAME = "KMG Bibliothèque";
@@ -16,9 +26,11 @@ export const DEFAULT_IMAGE = `${SITE_URL}/og-image.png`;
 
 /** Colonnes lues pour le référencement (requête publique, publications publiées uniquement). */
 export const PUBLICATION_SEO_COLUMNS =
-  "id,title,author,description,summary,category,cover_image_url,publication_number,created_at,updated_at,access_level";
+  "id,title,author,description,summary,category,cover_image_url,publication_number,created_at,updated_at,access_level," +
+  "file_url,allow_download,page_count,language,keywords,dewey_class,publication_year,publisher,publication_place,isbn," +
+  "institution,faculty,supervisor";
 
-export interface SeoPublication {
+export interface SeoPublication extends CatalogFields {
   id: string;
   title: string;
   author: string | null;
@@ -31,6 +43,10 @@ export interface SeoPublication {
   updated_at?: string | null;
   /** free (défaut) ou premium (réservé aux abonnés). */
   access_level?: string | null;
+  /** PDF public (livres gratuits seulement ; vide pour les livres Premium). */
+  file_url?: string | null;
+  allow_download?: boolean | null;
+  page_count?: number | null;
 }
 
 /** Profil d'auteur (table `authors`), facultatif : biographie et photo saisies dans l'admin. */
@@ -49,7 +65,8 @@ export interface SeoPage {
   image: string;
   imageAlt: string;
   ogType: "book" | "article" | "profile" | "website";
-  extraMeta: Array<{ property: string; content: string }>;
+  /** Balises supplémentaires : `property` (Open Graph) ou `name` (Google Scholar, Dublin Core). */
+  extraMeta: Array<{ property?: string; name?: string; content: string }>;
   jsonLd: Record<string, unknown>[];
   /** Contenu HTML lisible sans JavaScript (placé dans #root, remplacé par React au démarrage). */
   bodyHtml: string;
@@ -101,7 +118,22 @@ export function isFreeToRead(): boolean {
   return !billingConfig.billingEnabled;
 }
 function isbnOf(p: SeoPublication): string | undefined {
-  return (p.description || "").match(/ISBN[:\s]*([0-9Xx-]{10,17})/)?.[1];
+  return catalogIsbn(p) ?? undefined;
+}
+/** Date au format Google Scholar (AAAA/MM/JJ). */
+function scholarDate(iso: string | null | undefined): string | null {
+  if (!iso) return null;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return null;
+  return `${d.getUTCFullYear()}/${String(d.getUTCMonth() + 1).padStart(2, "0")}/${String(d.getUTCDate()).padStart(2, "0")}`;
+}
+/** Type Dublin Core lisible par les catalogues (vocabulaire info:eu-repo). */
+function dcTypeOf(category: string): string {
+  if (category === "livre") return "info:eu-repo/semantics/book";
+  if (category === "memoire") return "info:eu-repo/semantics/masterThesis";
+  if (category === "tfc") return "info:eu-repo/semantics/bachelorThesis";
+  if (category === "article") return "info:eu-repo/semantics/article";
+  return "info:eu-repo/semantics/other";
 }
 function absoluteUrl(path: string) {
   return `${SITE_URL}${path}`;
@@ -137,6 +169,23 @@ export function publicationSeo(p: SeoPublication): SeoPage {
   const authorPath = author ? buildAuthorPath(author) : null;
   const image = p.cover_image_url || DEFAULT_IMAGE;
 
+  // Catalogage (champs facultatifs saisis dans l'admin).
+  const isThesis = p.category === "memoire" || p.category === "tfc";
+  const year = catalogYear(p);
+  const language = clean(p.language) || "fr";
+  const keywords = cleanKeywords(p.keywords);
+  const subjects = catalogSubjects(p);
+  const dewey = deweyText(p.dewey_class);
+  const publisher = catalogPublisher(p);
+  const place = clean(p.publication_place);
+  const institution = clean(p.institution);
+  const faculty = clean(p.faculty);
+  const supervisor = clean(p.supervisor);
+  const isbn = isbnOf(p);
+  // PDF annoncé aux moteurs académiques seulement s'il est déjà public et téléchargeable.
+  const pdfUrl = free && p.allow_download !== false && p.file_url && /^https:\/\//.test(p.file_url) ? p.file_url : null;
+  const abstract = clean(p.summary) || clean(p.description);
+
   const work = compact({
     "@context": "https://schema.org",
     "@type": type,
@@ -149,8 +198,20 @@ export function publicationSeo(p: SeoPublication): SeoPage {
     url,
     genre: label,
     bookFormat: type === "Book" ? "https://schema.org/EBook" : undefined,
-    isbn: type === "Book" ? isbnOf(p) : undefined,
+    isbn: type === "Book" ? isbn : undefined,
     identifier: p.publication_number || undefined,
+    inLanguage: language,
+    datePublished: year ? String(year) : undefined,
+    keywords: keywords.length ? keywords.join(", ") : undefined,
+    about: dewey ? { "@type": "Thing", name: dewey } : undefined,
+    publisher: type === "Book" ? { "@type": "Organization", name: publisher } : undefined,
+    locationCreated: place ? { "@type": "Place", name: place } : undefined,
+    sourceOrganization: institution
+      ? { "@type": "CollegeOrUniversity", name: faculty ? `${institution} — ${faculty}` : institution }
+      : undefined,
+    inSupportOf: isThesis ? label : undefined,
+    contributor: supervisor ? { "@type": "Person", name: supervisor } : undefined,
+    numberOfPages: type === "Book" && p.page_count ? p.page_count : undefined,
     isAccessibleForFree: free ? true : undefined,
     provider: PROVIDER,
     mainEntityOfPage: url,
@@ -187,7 +248,17 @@ export function publicationSeo(p: SeoPublication): SeoPage {
     author ? `<dt>Auteur</dt><dd><a href="${esc(authorPath!)}">${esc(author)}</a></dd>` : "",
     `<dt>Catégorie</dt><dd>${esc(label)}</dd>`,
     p.publication_number ? `<dt>Référence KMG</dt><dd>${esc(p.publication_number)}</dd>` : "",
-    isbnOf(p) ? `<dt>ISBN</dt><dd>${esc(isbnOf(p)!)}</dd>` : "",
+    isbn ? `<dt>ISBN</dt><dd>${esc(isbn)}</dd>` : "",
+    year ? `<dt>Année</dt><dd>${year}</dd>` : "",
+    `<dt>Langue</dt><dd>${esc(languageLabel(language))}</dd>`,
+    p.category === "livre" || clean(p.publisher) ? `<dt>Éditeur</dt><dd>${esc(publisher)}</dd>` : "",
+    place ? `<dt>Lieu</dt><dd>${esc(place)}</dd>` : "",
+    institution ? `<dt>Établissement</dt><dd>${esc(institution)}</dd>` : "",
+    faculty ? `<dt>Faculté</dt><dd>${esc(faculty)}</dd>` : "",
+    supervisor ? `<dt>Direction</dt><dd>${esc(supervisor)}</dd>` : "",
+    dewey ? `<dt>Discipline (Dewey)</dt><dd>${esc(dewey)}</dd>` : "",
+    keywords.length ? `<dt>Mots-clés</dt><dd>${keywords.map(esc).join(" ; ")}</dd>` : "",
+    p.page_count ? `<dt>Pages</dt><dd>${p.page_count}</dd>` : "",
     `</dl>`,
     paragraphs.length ? `<h2>Présentation</h2>${paragraphs.map((t) => `<p>${esc(t)}</p>`).join("")}` : "",
     summary && summary !== clean(p.description) ? `<h2>Résumé</h2><p>${esc(summary)}</p>` : "",
@@ -199,7 +270,41 @@ export function publicationSeo(p: SeoPublication): SeoPage {
 
   const extraMeta: SeoPage["extraMeta"] = [];
   if (p.category === "livre" && author) extraMeta.push({ property: "book:author", content: absoluteUrl(authorPath!) });
-  if (p.category === "livre" && isbnOf(p)) extraMeta.push({ property: "book:isbn", content: isbnOf(p)! });
+  if (p.category === "livre" && isbn) extraMeta.push({ property: "book:isbn", content: isbn });
+
+  // Google Scholar (balises Highwire « citation_* ») : https://scholar.google.com/intl/fr/scholar/inclusion.html
+  const meta = (name: string, content: string | number | null | undefined) => {
+    const v = content === null || content === undefined ? "" : clean(String(content));
+    if (v) extraMeta.push({ name, content: v });
+  };
+  meta("citation_title", title);
+  meta("citation_author", author);
+  meta("citation_publication_date", year);
+  meta("citation_online_date", scholarDate(p.created_at));
+  meta("citation_language", language);
+  meta("citation_keywords", keywords.join("; "));
+  if (p.category === "livre") meta("citation_publisher", publisher);
+  if (isThesis) meta("citation_dissertation_institution", institution);
+  if (p.category === "article") meta("citation_publisher", clean(p.publisher) || institution || SITE_NAME);
+  meta("citation_isbn", isbn);
+  meta("citation_abstract_html_url", url);
+  meta("citation_pdf_url", pdfUrl);
+  meta("citation_abstract", abstract ? clamp(abstract, 1000) : null);
+
+  // Dublin Core (norme ISO 15836), lu par les catalogues de bibliothèques et Zotero.
+  meta("DC.title", title);
+  meta("DC.creator", author);
+  if (supervisor) meta("DC.contributor", supervisor);
+  for (const s of subjects) meta("DC.subject", s);
+  meta("DC.description", abstract ? clamp(abstract, 1000) : null);
+  meta("DC.publisher", isThesis && institution ? institution : p.category === "livre" ? publisher : SITE_NAME);
+  meta("DC.date", year);
+  meta("DC.type", dcTypeOf(p.category));
+  meta("DC.format", "application/pdf");
+  meta("DC.identifier", url);
+  if (p.publication_number) meta("DC.identifier", p.publication_number);
+  if (isbn) meta("DC.identifier", `ISBN ${isbn}`);
+  meta("DC.language", language);
 
   return {
     path,
@@ -367,7 +472,12 @@ export function renderSeoHtml(template: string, page: SeoPage): string {
     `<meta property="og:url" content="${esc(url)}" />`,
     `<meta property="og:image" content="${esc(page.image)}" />`,
     `<meta property="og:image:alt" content="${esc(page.imageAlt)}" />`,
-    ...page.extraMeta.map((m) => `<meta property="${esc(m.property)}" content="${esc(m.content)}" />`),
+    ...page.extraMeta.map((m) =>
+      m.property
+        ? `<meta property="${esc(m.property)}" content="${esc(m.content)}" />`
+        : `<meta name="${esc(m.name || "")}" content="${esc(m.content)}" />`,
+    ),
+    page.extraMeta.some((m) => m.name?.startsWith("DC.")) ? `<link rel="schema.DC" href="http://purl.org/dc/elements/1.1/" />` : "",
     `<meta name="twitter:card" content="summary_large_image" />`,
     `<meta name="twitter:title" content="${esc(page.title)}" />`,
     `<meta name="twitter:description" content="${esc(page.description)}" />`,

@@ -29,6 +29,8 @@ import { fr, enUS } from "date-fns/locale";
 import { SEO } from "@/components/seo/SEO";
 import { publicationSeo, SITE_URL, type SeoPublication } from "@/seo/pageSeo";
 import { CiteButton } from "@/components/publications/CiteButton";
+import { CatalogNotice } from "@/components/publications/CatalogNotice";
+import type { CatalogFields } from "@/lib/catalog";
 import { useReadingUrl, ReadingAccessError, usePremiumEnforced } from "@/hooks/usePremium";
 import { Breadcrumb } from "@/components/publications/Breadcrumb";
 import { SimilarBooks } from "@/components/publications/SimilarBooks";
@@ -670,6 +672,8 @@ export default function Publication() {
                 createdAt={displayPub.created_at}
                 url={`${SITE_URL}${canonicalPath}`}
                 publicationNumber={(displayPub as { publication_number?: string | null }).publication_number ?? null}
+                catalog={displayPub as CatalogFields}
+                abstract={(displayPub as { summary?: string | null }).summary || displayPub.description}
               />
             </div>
 
@@ -750,6 +754,18 @@ export default function Publication() {
                 </p>
               </div>
             )}
+
+            {/* Notice bibliographique (catalogage) */}
+            <CatalogNotice
+              {...(displayPub as CatalogFields)}
+              author={displayPub.author}
+              category={displayPub.category}
+              categoryLabel={categoryLabel}
+              created_at={(displayPub as { created_at?: string | null }).created_at}
+              description={displayPub.description}
+              publication_number={(displayPub as { publication_number?: string | null }).publication_number ?? null}
+              page_count={(displayPub as { page_count?: number | null }).page_count ?? null}
+            />
 
             {/* Certification numérique */}
             <CertificationSection

@@ -1160,6 +1160,16 @@ export type Database = {
           title: string
           updated_at: string
           views_count: number
+          dewey_class: string | null
+          faculty: string | null
+          institution: string | null
+          isbn: string | null
+          keywords: string[]
+          language: string
+          publication_place: string | null
+          publication_year: number | null
+          publisher: string | null
+          supervisor: string | null
         }
         Insert: {
           access_level?: string
@@ -1185,6 +1195,16 @@ export type Database = {
           title: string
           updated_at?: string
           views_count?: number
+          dewey_class?: string | null
+          faculty?: string | null
+          institution?: string | null
+          isbn?: string | null
+          keywords?: string[]
+          language?: string
+          publication_place?: string | null
+          publication_year?: number | null
+          publisher?: string | null
+          supervisor?: string | null
         }
         Update: {
           access_level?: string
@@ -1210,6 +1230,16 @@ export type Database = {
           title?: string
           updated_at?: string
           views_count?: number
+          dewey_class?: string | null
+          faculty?: string | null
+          institution?: string | null
+          isbn?: string | null
+          keywords?: string[]
+          language?: string
+          publication_place?: string | null
+          publication_year?: number | null
+          publisher?: string | null
+          supervisor?: string | null
         }
         Relationships: [
           {

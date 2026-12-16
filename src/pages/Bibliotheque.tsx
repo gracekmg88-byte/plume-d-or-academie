@@ -20,6 +20,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { useLibraryLayout } from "@/hooks/useLibraryLayout";
 import { usePublicationsRealtime } from "@/hooks/usePublicationsRealtime";
 import { SEO } from "@/components/seo/SEO";
+import { deweyText } from "@/lib/catalog";
 import heroBiblioImage from "@/assets/hero-bibliotheque.webp";
 
 type Category = "all" | "livre" | "memoire" | "tfc" | "article";
@@ -91,10 +92,15 @@ export default function Bibliotheque() {
       filtered = filtered.filter((p) => p.category === category);
     }
     if (search.trim()) {
-      const searchLower = search.toLowerCase();
-      filtered = filtered.filter(
-        (pub) => pub.title.toLowerCase().includes(searchLower) || pub.author.toLowerCase().includes(searchLower)
-      );
+      // Titre, auteur et catalogage (mots-clés, discipline Dewey, établissement), sans tenir compte
+      // des accents ni des majuscules.
+      const fold = (v: string) => v.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+      const searchLower = fold(search.trim());
+      filtered = filtered.filter((pub) => {
+        const c = pub as typeof pub & { keywords?: string[] | null; dewey_class?: string | null; institution?: string | null };
+        const hay = [pub.title, pub.author, ...(c.keywords ?? []), deweyText(c.dewey_class) ?? "", c.institution ?? ""].join(" \n ");
+        return fold(hay).includes(searchLower);
+      });
     }
     // Author filter
     if (filters.author) {

@@ -10,7 +10,9 @@ import { Switch } from "@/components/ui/switch";
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
+  SelectLabel,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
@@ -19,6 +21,7 @@ import { usePublication, useCreatePublication, useUpdatePublication } from "@/ho
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { compressImage } from "@/lib/compress-image";
+import { CATALOG_LANGUAGES, DEWEY_CLASSES, DEWEY_DIVISIONS, isValidIsbn, MAX_KEYWORDS, parseKeywords } from "@/lib/catalog";
 
 const categories = [
   { value: "livre", label: "Livre" },
@@ -46,6 +49,21 @@ export default function PublicationForm() {
     allow_download: true,
     is_featured: false,
   });
+  // Catalogage bibliographique (notice de bibliothèque) : champs facultatifs.
+  const [catalog, setCatalog] = useState({
+    summary: "",
+    language: "fr",
+    keywords: "",
+    dewey_class: "",
+    publication_year: "",
+    publisher: "",
+    publication_place: "",
+    isbn: "",
+    institution: "",
+    faculty: "",
+    supervisor: "",
+  });
+  const setCat = (k: keyof typeof catalog, v: string) => setCatalog((c) => ({ ...c, [k]: v }));
   const [coverFile, setCoverFile] = useState<File | null>(null);
   const [pdfFile, setPdfFile] = useState<File | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -71,6 +89,20 @@ export default function PublicationForm() {
         is_published: existingPublication.is_published,
         allow_download: (existingPublication as any).allow_download !== false,
         is_featured: (existingPublication as any).is_featured === true,
+      });
+      const e = existingPublication;
+      setCatalog({
+        summary: e.summary || "",
+        language: e.language || "fr",
+        keywords: (e.keywords || []).join(", "),
+        dewey_class: e.dewey_class || "",
+        publication_year: e.publication_year ? String(e.publication_year) : "",
+        publisher: e.publisher || "",
+        publication_place: e.publication_place || "",
+        isbn: e.isbn || "",
+        institution: e.institution || "",
+        faculty: e.faculty || "",
+        supervisor: e.supervisor || "",
       });
       if (existingPublication.cover_image_url) {
         setCoverPreview(existingPublication.cover_image_url);
@@ -149,6 +181,32 @@ export default function PublicationForm() {
     setIsSubmitting(true);
 
     try {
+      // Catalogage : contrôlé avant tout envoi de fichier.
+      const t = (v: string) => v.replace(/\s+/g, " ").trim();
+      const year = catalog.publication_year.trim() ? Number(catalog.publication_year) : null;
+      if (year !== null && (!Number.isInteger(year) || year < 1500 || year > new Date().getFullYear() + 1)) {
+        toast.error("Année invalide : indiquez l'année d'édition ou de soutenance (ex. 2024).");
+        return;
+      }
+      const isbn = t(catalog.isbn);
+      if (isbn && !isValidIsbn(isbn)) {
+        toast.error("ISBN invalide : vérifiez les 10 ou 13 chiffres (la clé de contrôle ne correspond pas).");
+        return;
+      }
+      const catalogData = {
+        summary: catalog.summary.trim() || null,
+        language: catalog.language || "fr",
+        keywords: parseKeywords(catalog.keywords),
+        dewey_class: catalog.dewey_class || null,
+        publication_year: year,
+        publisher: t(catalog.publisher) || null,
+        publication_place: t(catalog.publication_place) || null,
+        isbn: isbn || null,
+        institution: t(catalog.institution) || null,
+        faculty: t(catalog.faculty) || null,
+        supervisor: t(catalog.supervisor) || null,
+      };
+
       let coverImageUrl = existingPublication?.cover_image_url || null;
       let fileUrl = existingPublication?.file_url || null;
 
@@ -187,6 +245,7 @@ export default function PublicationForm() {
         ...formData,
         cover_image_url: coverImageUrl,
         file_url: fileUrl,
+        ...catalogData,
       };
 
       if (isEditing) {
@@ -314,6 +373,152 @@ export default function PublicationForm() {
                 rows={5}
               />
             </div>
+          </div>
+
+          {/* Catalogage bibliographique */}
+          <div className="bg-card rounded-xl border border-border p-6 space-y-6">
+            <div>
+              <h2 className="font-serif text-lg font-semibold text-foreground">Catalogage</h2>
+              <p className="text-sm text-muted-foreground">
+                Notice de bibliothèque : affichée sur la fiche et lue par Google Scholar et les catalogues
+                (Dublin Core). Tout est facultatif ; remplissez ce que vous savez.
+              </p>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="summary">Résumé</Label>
+              <Textarea
+                id="summary"
+                value={catalog.summary}
+                onChange={(e) => setCat("summary", e.target.value)}
+                placeholder="Résumé de l'ouvrage (5 à 15 lignes) : objet, méthode, principaux résultats…"
+                rows={5}
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="keywords">Mots-clés</Label>
+              <Input
+                id="keywords"
+                value={catalog.keywords}
+                onChange={(e) => setCat("keywords", e.target.value)}
+                placeholder="ex. éducation, Kinshasa, décrochage scolaire"
+              />
+              <p className="text-xs text-muted-foreground">
+                Séparés par des virgules ; {parseKeywords(catalog.keywords).length}/{MAX_KEYWORDS}. Ils servent aussi à la recherche dans la bibliothèque.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label>Discipline (classification Dewey)</Label>
+                <Select value={catalog.dewey_class || "none"} onValueChange={(v) => setCat("dewey_class", v === "none" ? "" : v)}>
+                  <SelectTrigger><SelectValue placeholder="Choisir une discipline" /></SelectTrigger>
+                  <SelectContent className="max-h-80">
+                    <SelectItem value="none">Non classé</SelectItem>
+                    {Object.entries(DEWEY_CLASSES).map(([digit, title]) => (
+                      <SelectGroup key={digit}>
+                        <SelectLabel>{title}</SelectLabel>
+                        {DEWEY_DIVISIONS.filter((d) => d.code.startsWith(digit)).map((d) => (
+                          <SelectItem key={d.code} value={d.code}>{d.code} {d.label}</SelectItem>
+                        ))}
+                      </SelectGroup>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label>Langue du document</Label>
+                <Select value={catalog.language} onValueChange={(v) => setCat("language", v)}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {CATALOG_LANGUAGES.map((l) => (
+                      <SelectItem key={l.code} value={l.code}>{l.label}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="publication_year">
+                  {formData.category === "memoire" || formData.category === "tfc" ? "Année de soutenance" : "Année d'édition"}
+                </Label>
+                <Input
+                  id="publication_year"
+                  inputMode="numeric"
+                  maxLength={4}
+                  value={catalog.publication_year}
+                  onChange={(e) => setCat("publication_year", e.target.value.replace(/\D/g, ""))}
+                  placeholder="Vide = année de mise en ligne"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="publication_place">Lieu</Label>
+                <Input
+                  id="publication_place"
+                  value={catalog.publication_place}
+                  onChange={(e) => setCat("publication_place", e.target.value)}
+                  placeholder="ex. Kinshasa"
+                />
+              </div>
+            </div>
+
+            {formData.category === "livre" ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="publisher">Éditeur</Label>
+                  <Input
+                    id="publisher"
+                    value={catalog.publisher}
+                    onChange={(e) => setCat("publisher", e.target.value)}
+                    placeholder="Vide = KMG Bibliothèque"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="isbn">ISBN</Label>
+                  <Input
+                    id="isbn"
+                    value={catalog.isbn}
+                    onChange={(e) => setCat("isbn", e.target.value)}
+                    placeholder="ex. 978-2-1234-5680-3"
+                  />
+                  {catalog.isbn.trim() && !isValidIsbn(catalog.isbn) && (
+                    <p className="text-xs text-destructive">ISBN invalide (clé de contrôle).</p>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="institution">Université / établissement</Label>
+                  <Input
+                    id="institution"
+                    value={catalog.institution}
+                    onChange={(e) => setCat("institution", e.target.value)}
+                    placeholder="ex. Université de Kinshasa"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="faculty">Faculté / département</Label>
+                  <Input
+                    id="faculty"
+                    value={catalog.faculty}
+                    onChange={(e) => setCat("faculty", e.target.value)}
+                    placeholder="ex. Faculté de psychologie et des sciences de l'éducation"
+                  />
+                </div>
+                {formData.category !== "article" && (
+                  <div className="space-y-2 sm:col-span-2">
+                    <Label htmlFor="supervisor">Directeur / encadreur</Label>
+                    <Input
+                      id="supervisor"
+                      value={catalog.supervisor}
+                      onChange={(e) => setCat("supervisor", e.target.value)}
+                      placeholder="ex. Prof. Jean Mbuyi"
+                    />
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
           {/* Files */}
