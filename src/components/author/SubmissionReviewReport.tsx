@@ -2,7 +2,7 @@ import { AlertTriangle, Bot, CheckCircle2, Loader2, RefreshCw, XCircle } from "l
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { deweyText } from "@/lib/catalog";
-import type { ReviewLevel, SubmissionReview } from "@/hooks/useSubmissionReview";
+import type { ReviewCheck, ReviewLevel, SubmissionReview } from "@/hooks/useSubmissionReview";
 
 const LEVEL = {
   ok: { icon: CheckCircle2, className: "text-emerald-600 dark:text-emerald-400" },
@@ -27,6 +27,28 @@ const VERDICT: Record<ReviewLevel, { title: string; text: string; box: string }>
     box: "border-destructive/40 bg-destructive/5",
   },
 };
+
+/** Liste des contrôles du robot, les problèmes en premier. */
+export function ReviewChecksList({ checks }: { checks: ReviewCheck[] }) {
+  const order: Record<ReviewLevel, number> = { blocking: 0, warning: 1, ok: 2 };
+  const sorted = [...checks].sort((a, b) => order[a.level] - order[b.level]);
+  return (
+    <ul className="space-y-2">
+      {sorted.map((c, i) => {
+        const L = LEVEL[c.level];
+        return (
+          <li key={`${c.id}-${i}`} className="flex gap-2.5 text-sm">
+            <L.icon className={cn("h-4 w-4 mt-0.5 shrink-0", L.className)} aria-hidden />
+            <div>
+              <span className={cn(c.level !== "ok" && "font-medium")}>{c.label}</span>
+              {c.detail && <p className="text-muted-foreground">{c.detail}</p>}
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
 
 interface Props {
   review: SubmissionReview | null | undefined;
@@ -62,8 +84,6 @@ export function SubmissionReviewReport({ review, currentPdfPath, adminView, onRu
 
   const v = VERDICT[review.verdict];
   const stale = !!currentPdfPath && !!review.pdf_path && review.pdf_path !== currentPdfPath;
-  const order: Record<ReviewLevel, number> = { blocking: 0, warning: 1, ok: 2 };
-  const checks = [...review.checks].sort((a, b) => order[a.level] - order[b.level]);
 
   return (
     <div className="space-y-4">
@@ -82,20 +102,7 @@ export function SubmissionReviewReport({ review, currentPdfPath, adminView, onRu
         )}
       </div>
 
-      <ul className="space-y-2">
-        {checks.map((c, i) => {
-          const L = LEVEL[c.level];
-          return (
-            <li key={`${c.id}-${i}`} className="flex gap-2.5 text-sm">
-              <L.icon className={cn("h-4 w-4 mt-0.5 shrink-0", L.className)} aria-hidden />
-              <div>
-                <span className={cn(c.level !== "ok" && "font-medium")}>{c.label}</span>
-                {c.detail && <p className="text-muted-foreground">{c.detail}</p>}
-              </div>
-            </li>
-          );
-        })}
-      </ul>
+      <ReviewChecksList checks={review.checks} />
 
       {review.ai?.content_overview && (
         <div className="text-sm">

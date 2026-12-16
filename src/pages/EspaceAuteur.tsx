@@ -12,6 +12,9 @@ import {
   AUTHOR_STATUS, useAuthorProgramSettings, useMyAuthorProfile, useMyAuthorSubmissions, type AuthorSubmission,
 } from "@/hooks/useAuthorSpace";
 import { AuthorProfileForm } from "@/components/author/AuthorProfileForm";
+import { AuthorProfileReviewReport } from "@/components/author/AuthorProfileReviewReport";
+import { useLatestAuthorProfileReview } from "@/hooks/useAuthorProfileReview";
+import { useQueryClient } from "@tanstack/react-query";
 import { AuthorSubmissionList } from "@/components/author/AuthorSubmissionList";
 import { SubmissionEditor } from "@/components/author/SubmissionEditor";
 import { AuthorDashboardPanel, AuthorEarningsPanel } from "@/components/author/AuthorStats";
@@ -115,6 +118,7 @@ export default function EspaceAuteur() {
               {profile.admin_note && <p className="text-sm rounded bg-muted/50 p-3 whitespace-pre-line">{profile.admin_note}</p>}
             </CardContent>
           </Card>
+          {profile.status === "pending" && <ProfileRobotCard profileId={profile.id} updatedAt={profile.updated_at} />}
           {(profile.status === "pending" || profile.status === "rejected") && (
             <Card>
               <CardHeader>
@@ -199,5 +203,26 @@ export default function EspaceAuteur() {
         )}
       </div>
     </Layout>
+  );
+}
+
+/** Rapport du robot sur la demande en attente ; se met à jour seul après chaque modification du profil. */
+function ProfileRobotCard({ profileId, updatedAt }: { profileId: string; updatedAt: string }) {
+  const qc = useQueryClient();
+  const { data: review, isLoading } = useLatestAuthorProfileReview(profileId, updatedAt);
+  const recentChange = Date.now() - new Date(updatedAt).getTime() < 120_000;
+  const waiting = recentChange && (!review || new Date(review.created_at).getTime() < new Date(updatedAt).getTime() - 2000);
+  useEffect(() => {
+    if (review?.auto_approved) qc.invalidateQueries({ queryKey: ["my-author-profile"] });
+  }, [review?.auto_approved, qc]);
+  if (isLoading || (!review && !waiting)) return null;
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="font-serif text-xl">Vérification automatique</CardTitle>
+        <CardDescription>Le robot de KMG contrôle votre profil à chaque envoi, pour faciliter sa validation.</CardDescription>
+      </CardHeader>
+      <CardContent><AuthorProfileReviewReport review={review} view="author" waiting={waiting} /></CardContent>
+    </Card>
   );
 }

@@ -28,6 +28,8 @@ import { toast } from "sonner";
 import { useAuth } from "@/hooks/useAuth";
 import { SubmissionPdfDialog } from "@/components/publications/SubmissionPdfDialog";
 import { SubmissionReviewReport } from "@/components/author/SubmissionReviewReport";
+import { AuthorProfileReviewReport } from "@/components/author/AuthorProfileReviewReport";
+import { useLatestAuthorProfileReview, useRunAuthorProfileReview } from "@/hooks/useAuthorProfileReview";
 import { useLatestSubmissionReview, useRunSubmissionReview } from "@/hooks/useSubmissionReview";
 import {
   AUTHOR_STATUS, authorErrorMessage, signedSubmissionUrl, SUBMISSION_STATUS,
@@ -334,6 +336,19 @@ function SubmissionReviewDialog({ sub, onClose }: { sub: AdminSubmissionRow; onC
 
 /* =============================================================================== Auteurs */
 
+function AdminProfileRobot({ profileId }: { profileId: string }) {
+  const { data: review, isLoading } = useLatestAuthorProfileReview(profileId);
+  const run = useRunAuthorProfileReview();
+  if (isLoading) return null;
+  return (
+    <div className="rounded-xl border p-3">
+      <h4 className="text-sm font-semibold mb-2">Rapport du robot de vérification</h4>
+      <AuthorProfileReviewReport review={review} view="admin" running={run.isPending}
+        onRun={() => run.mutate(profileId, { onError: (e) => toast.error(e instanceof Error ? e.message : String(e)) })} />
+    </div>
+  );
+}
+
 function AuthorsTab() {
   const { data = [], isLoading } = useAdminAuthors();
   const { data: subs = [] } = useAdminAuthorSubmissions();
@@ -388,6 +403,7 @@ function AuthorsTab() {
               <dt className="text-muted-foreground">Demande</dt><dd>{fmt(selected.created_at)}</dd>
               <dt className="text-muted-foreground">Dernière décision</dt><dd>{fmt(selected.reviewed_at)}</dd>
             </dl>
+            <AdminProfileRobot profileId={selected.id} />
             {selected.biography && <div><h4 className="text-sm font-semibold mb-1">Biographie</h4><p className="text-sm whitespace-pre-line">{selected.biography}</p></div>}
             {selected.admin_note && <div><h4 className="text-sm font-semibold mb-1">Observation envoyée</h4><p className="text-sm whitespace-pre-line text-muted-foreground">{selected.admin_note}</p></div>}
             <div>
@@ -989,7 +1005,7 @@ function SettingsTab() {
   };
 
   if (isLoading) return <div className="py-10 flex justify-center"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>;
-  const boolKeys = new Set(["author_program_open", "reading_count_premium_only"]);
+  const boolKeys = new Set(["author_program_open", "reading_count_premium_only", "author_auto_approve"]);
 
   return (
     <div className="space-y-3 max-w-3xl">

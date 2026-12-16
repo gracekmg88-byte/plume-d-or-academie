@@ -319,6 +319,53 @@ export type Database = {
           },
         ]
       }
+      author_profile_reviews: {
+        Row: {
+          ai: Json | null
+          author_profile_id: string
+          auto_approved: boolean
+          checks: Json
+          created_at: string
+          id: string
+          requested_by: string | null
+          score: number
+          trigger: string
+          verdict: string
+        }
+        Insert: {
+          ai?: Json | null
+          author_profile_id: string
+          auto_approved?: boolean
+          checks?: Json
+          created_at?: string
+          id?: string
+          requested_by?: string | null
+          score: number
+          trigger: string
+          verdict: string
+        }
+        Update: {
+          ai?: Json | null
+          author_profile_id?: string
+          auto_approved?: boolean
+          checks?: Json
+          created_at?: string
+          id?: string
+          requested_by?: string | null
+          score?: number
+          trigger?: string
+          verdict?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "author_profile_reviews_author_profile_id_fkey"
+            columns: ["author_profile_id"]
+            isOneToOne: false
+            referencedRelation: "author_profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       author_profiles: {
         Row: {
           admin_note: string | null
