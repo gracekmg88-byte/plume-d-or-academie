@@ -13,7 +13,7 @@
 // structure) avec proposition de discipline Dewey, de mots-clés et de résumé.
 // Le robot conseille seulement : il ne change jamais le statut d'un ouvrage.
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { extractText, getDocumentProxy } from "npm:unpdf@0.12.1";
+import { getDocumentProxy } from "npm:unpdf@0.12.1";
 import {
   detectLanguage, fingerprint, imageSize, metadataChecks, normalizeTitle, RULES, verdictOf,
 } from "../_shared/submission-check.ts";
@@ -61,12 +61,46 @@ function toBase64(bytes: Uint8Array): string {
   return btoa(s);
 }
 
-/** Pages et texte d'un PDF ; null si le fichier ne s'ouvre pas. */
-async function readPdf(bytes: Uint8Array): Promise<{ pages: number; text: string } | null> {
+/** Nombre maximal de pages lues (réparties dans tout l'ouvrage) : le serveur limite le temps de calcul. */
+const MAX_TEXT_PAGES = 120;
+
+/** Pages à lire : toutes si l'ouvrage est court, sinon un échantillon régulier du début à la fin. */
+export function samplePages(total: number, max = MAX_TEXT_PAGES): number[] {
+  if (total <= max) return Array.from({ length: total }, (_, i) => i + 1);
+  const out = new Set<number>();
+  for (let k = 0; k < max; k++) out.add(1 + Math.round((k * (total - 1)) / (max - 1)));
+  return [...out];
+}
+
+/**
+ * Pages et texte d'un PDF ; null si le fichier ne s'ouvre pas.
+ * Attention : le lecteur PDF s'approprie les octets (ils deviennent inutilisables ensuite) ;
+ * calculer l'empreinte SHA-256 et la version base64 AVANT d'appeler cette fonction.
+ * `textCharsEstimate` : nombre de caractères estimé pour tout l'ouvrage (détection des PDF scannés).
+ */
+async function readPdf(bytes: Uint8Array): Promise<{ pages: number; text: string; textCharsEstimate: number; sampled: boolean } | null> {
   try {
-    const pdf = await getDocumentProxy(new Uint8Array(bytes));
-    const { totalPages, text } = await extractText(pdf, { mergePages: true });
-    return { pages: totalPages, text: Array.isArray(text) ? text.join("\n") : String(text ?? "") };
+    const pdf = await getDocumentProxy(bytes);
+    const total = pdf.numPages;
+    // Très gros ouvrages : échantillon plus petit, pour rester dans la limite de calcul du serveur.
+    const pages = samplePages(total, total > 600 ? 80 : MAX_TEXT_PAGES);
+    const parts: string[] = [];
+    let chars = 0;
+    for (const n of pages) {
+      const page = await pdf.getPage(n);
+      const content = await page.getTextContent();
+      const t = content.items.map((it) => ("str" in it ? it.str : "")).join(" ");
+      parts.push(t);
+      chars += t.replace(/\s+/g, "").length;
+      page.cleanup();
+    }
+    await pdf.destroy();
+    return {
+      pages: total,
+      text: parts.join("\n"),
+      textCharsEstimate: Math.round((chars / Math.max(pages.length, 1)) * total),
+      sampled: pages.length < total,
+    };
   } catch (e) {
     console.error("PDF illisible :", e?.message ?? e);
     return null;
@@ -129,15 +163,15 @@ const AI_SYSTEM =
   "incomplet ou sans rapport avec son titre doit être signalé. Les opinions religieuses, politiques ou critiques argumentées sont permises. " +
   "Réponds en français, uniquement en JSON.";
 
-async function aiReview(sub, pdfBytes: Uint8Array, text: string) {
+async function aiReview(sub, pdfBase64: string | null, text: string) {
   const fiche =
     `Fiche déposée par l'auteur :\nTitre : ${sub.title}\nSous-titre : ${sub.subtitle ?? "—"}\nAuteur : ${sub.author_name}\n` +
     `Type : ${sub.category}\nCatégorie : ${sub.genre ?? "—"}\nLangue déclarée : ${sub.language}\nRésumé : ${sub.summary ?? "—"}\n` +
     `Mots-clés : ${(sub.keywords ?? []).join(", ") || "—"}\n\n` +
     "Vérifie le document et propose : une discipline de la classification décimale de Dewey (trois chiffres, une division comme 340 ou 610), " +
     "5 à 8 mots-clés en français, et un résumé de présentation de 5 à 8 lignes fidèle au contenu (sans inventer).";
-  const parts = pdfBytes.length <= INLINE_PDF_MAX
-    ? [{ inlineData: { mimeType: "application/pdf", data: toBase64(pdfBytes) } }, { text: fiche }]
+  const parts = pdfBase64
+    ? [{ inlineData: { mimeType: "application/pdf", data: pdfBase64 } }, { text: fiche }]
     : [{
         text: fiche + "\n\nLe fichier est trop lourd pour être joint : voici des extraits du texte (début, milieu, fin).\n\n" +
           text.slice(0, 40000) + "\n[…]\n" + text.slice(Math.floor(text.length / 2), Math.floor(text.length / 2) + 10000) + "\n[…]\n" + text.slice(-10000),
@@ -222,6 +256,9 @@ Deno.serve(async (req) => {
   const coverBytes = sub.cover_path ? await download("author-submissions", sub.cover_path) : null;
 
   const pdfSha = await sha256Hex(pdfBytes);
+  const pdfSize = pdfBytes.length;
+  // Préparé avant la lecture : le lecteur PDF rend ensuite les octets inutilisables.
+  const pdfBase64 = pdfSize <= INLINE_PDF_MAX ? toBase64(pdfBytes) : null;
   const read = await readPdf(pdfBytes);
   const text = read?.text ?? "";
 
@@ -229,7 +266,7 @@ Deno.serve(async (req) => {
     category: sub.category,
     declaredPages: sub.page_count,
     realPages: read?.pages ?? null,
-    textChars: text.replace(/\s+/g, "").length,
+    textChars: read?.textCharsEstimate ?? 0,
     summary: sub.summary,
     keywords: sub.keywords ?? [],
     authorBio: sub.author_bio,
@@ -290,7 +327,7 @@ Deno.serve(async (req) => {
   let suggestions = null;
   if (read) {
     try {
-      ai = await aiReview(sub, pdfBytes, text);
+      ai = await aiReview(sub, pdfBase64, text);
       if (ai.readable_and_coherent === false) {
         checks.push({ id: "ai_coherent", level: "blocking", label: "Le texte ne semble pas lisible ou cohérent", detail: ai.content_overview ?? undefined });
       }
