@@ -66,7 +66,10 @@ export default function EspaceAuteur() {
       <p className="text-muted-foreground mt-2 max-w-xl mx-auto">
         Publiez vos ouvrages sur KMG Bibliothèque. Vous restez propriétaire de vos droits et êtes rémunéré selon les pages réellement lues.
       </p>
-      <Link to="/guide-auteur" className="mt-2 inline-block text-sm text-primary underline underline-offset-2">Lire le guide de l'auteur, étape par étape</Link>
+      <span className="mt-2 flex flex-wrap justify-center gap-x-4 gap-y-1 text-sm">
+        <Link to="/guide-auteur" className="text-primary underline underline-offset-2">Lire le guide de l'auteur, étape par étape</Link>
+        <Link to="/guide-article" className="text-primary underline underline-offset-2">Publier un article scientifique</Link>
+      </span>
     </div>
   );
 

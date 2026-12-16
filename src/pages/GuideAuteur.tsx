@@ -97,7 +97,7 @@ export default function GuideAuteur() {
     { q: "Puis-je être payé si personne ne lit mon livre ?", a: <>Non : la rémunération dépend uniquement des pages réellement lues par les abonnés. Plus votre ouvrage est lu, plus votre part du fonds mensuel est importante.</> },
     { q: "Mes propres lectures comptent-elles ?", a: <>Non. Les pages que vous lisez vous-même, celles des administrateurs et toute lecture artificielle ou répétée ne sont pas comptées.</> },
     { q: "Comment suis-je payé ?", a: <>Depuis votre Espace Auteur, vous demandez le retrait de votre solde disponible (à partir de {minWithdrawal} USD) par M-Pesa, Airtel Money, Orange Money ou virement bancaire. Le paiement est effectué dans un délai de {payoutDays} jours après l'approbation de la demande.</> },
-    { q: "Quels types d'ouvrages puis-je publier ?", a: <>Des livres et des articles : romans, poésie, essais, ouvrages de droit, d'économie, de spiritualité, de sciences, manuels… Pour un mémoire ou un TFC d'étudiant, utilisez plutôt la page <Link to="/depot-memoire" className="text-primary underline underline-offset-2">Déposer un mémoire</Link>.</> },
+    { q: "Quels types d'ouvrages puis-je publier ?", a: <>Des livres : romans, poésie, essais, ouvrages de droit, d'économie, de spiritualité, de sciences, manuels… Pour un article scientifique, suivez le <Link to="/guide-article" className="text-primary underline underline-offset-2">guide de publication des articles</Link>. Pour un mémoire ou un TFC d'étudiant, utilisez plutôt la page <Link to="/depot-memoire" className="text-primary underline underline-offset-2">Déposer un mémoire</Link>.</> },
   ];
 
   return (
@@ -133,6 +133,9 @@ export default function GuideAuteur() {
                 <a href="#etapes">Voir les étapes</a>
               </Button>
             </div>
+            <p className="mt-4 text-sm text-secondary-foreground/80">
+              Vous publiez un article scientifique ? Consultez le <Link to="/guide-article" className="underline underline-offset-2 hover:text-secondary-foreground">guide de publication des articles</Link>.
+            </p>
           </div>
         </div>
       </section>

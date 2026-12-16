@@ -110,6 +110,19 @@ export const STATIC_PAGES: Record<string, StaticDef> = {
     ],
     schemaType: "WebPage",
   },
+  "/guide-article": {
+    title: "Publier un article scientifique chez KMG Bibliothèque — Guide de publication",
+    description:
+      "Guide de publication des articles scientifiques KMG Bibliothèque : frais de 80 USD incluant l'évaluation par des experts, la mise en page professionnelle et le certificat de publication ; normes de rédaction et étapes de soumission.",
+    h1: "Publier votre article scientifique chez KMG Bibliothèque",
+    paragraphs: [
+      "Frais de publication : 80 USD par article, en une seule fois. Ce montant comprend 1) la relecture et l'évaluation de l'article par des experts, 2) la mise en page et la mise en forme professionnelle selon les normes éditoriales, 3) la délivrance d'un certificat de publication, vérifiable en ligne par son numéro et son QR code. L'article est publié après confirmation du paiement.",
+      "Étapes : 1. Créez votre compte gratuit. 2. Demandez le statut d'auteur dans l'Espace Auteur. 3. Préparez votre article (PDF définitif au texte sélectionnable, couverture, résumé, mots-clés). 4. Soumettez l'article (type « Article ») et acceptez le contrat de distribution numérique : vous restez propriétaire de vos droits. 5. Vérification automatique du dossier, dont la comparaison avec les textes déjà publiés. 6. Règlement des frais de 80 USD. 7. Évaluation par les experts et corrections éventuelles. 8. Mise en page. 9. Publication dans le catalogue avec un numéro de publication. 10. Remise du certificat de publication.",
+      "Structure attendue : titre, auteurs et institutions, résumé en français et abstract en anglais, mots-clés, introduction, méthodologie, résultats et discussion, conclusion, bibliographie selon une norme reconnue (APA par exemple). Travail original ; toute reprise doit être citée.",
+      CONTACT_LINE,
+    ],
+    schemaType: "WebPage",
+  },
   "/guide-auteur": {
     title: "Publier son livre chez KMG Bibliothèque — Guide de l'auteur",
     description:

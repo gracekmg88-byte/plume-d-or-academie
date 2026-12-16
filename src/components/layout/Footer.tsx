@@ -32,6 +32,7 @@ export function Footer() {
               <li><Link to="/a-propos" className="hover:text-primary transition-colors">{t("nav.about")}</Link></li>
               <li><Link to="/contact" className="hover:text-primary transition-colors">{t("nav.contact")}</Link></li>
               <li><Link to="/guide-auteur" className="hover:text-primary transition-colors">Publier chez KMG (guide de l'auteur)</Link></li>
+              <li><Link to="/guide-article" className="hover:text-primary transition-colors">Publier un article scientifique</Link></li>
               <li><Link to="/verification" className="hover:text-primary transition-colors">Vérifier un certificat</Link></li>
               <li><Link to="/confidentialite" className="hover:text-primary transition-colors">Confidentialité & sécurité</Link></li>
             </ul>

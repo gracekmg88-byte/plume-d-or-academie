@@ -542,6 +542,7 @@ export const STATIC_SITEMAP_PAGES: Array<{ path: string; changefreq: string; pri
   { path: "/contact", changefreq: "monthly", priority: "0.5" },
   { path: "/depot-memoire", changefreq: "monthly", priority: "0.6" },
   { path: "/guide-auteur", changefreq: "monthly", priority: "0.7" },
+  { path: "/guide-article", changefreq: "monthly", priority: "0.7" },
   { path: "/catalogue", changefreq: "weekly", priority: "0.8" },
   { path: "/verification", changefreq: "monthly", priority: "0.4" },
   { path: "/abonnement", changefreq: "monthly", priority: "0.5" },
