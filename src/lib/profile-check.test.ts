@@ -77,6 +77,11 @@ describe("contrôles du profil", () => {
     expect(checks.find((c) => c.id === "legal_name")?.level).toBe("warning");
   });
 
+  it("accepte les parenthèses dans le nom complet", () => {
+    const checks = profileChecks({ ...good, legal_name: "Kasereka Musongya Samuel (marié)" });
+    expect(checks.find((c) => c.id === "legal_name")?.level).toBe("ok");
+  });
+
   it("une biographie absente est bloquante", () => {
     const checks = profileChecks({ ...good, biography: "" });
     expect(checks.find((c) => c.id === "bio")?.level).toBe("blocking");

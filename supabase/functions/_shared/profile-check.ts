@@ -83,7 +83,7 @@ export function profileChecks(p: ProfileInput): ReviewCheck[] {
   const words = legal.split(/\s+/).filter(Boolean);
   if (!legal) {
     out.push({ id: "legal_name", level: "blocking", label: "Nom complet absent", detail: "Il est indispensable pour le contrat et les paiements." });
-  } else if (/\d/.test(legal) || !/^[\p{L}\s'’.-]+$/u.test(legal)) {
+  } else if (/\d/.test(legal) || !/^[\p{L}\s'’.,()-]+$/u.test(legal)) {
     out.push({ id: "legal_name", level: "blocking", label: "Nom complet invalide", detail: "Lettres seulement : nom, post-nom et prénom tels qu'ils figurent sur la pièce d'identité." });
   } else if (words.length < 2) {
     out.push({ id: "legal_name", level: "warning", label: "Nom complet incomplet", detail: "Indiquez au moins le nom et le prénom (tels que sur la pièce d'identité)." });
