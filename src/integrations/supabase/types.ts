@@ -785,6 +785,53 @@ export type Database = {
         }
         Relationships: []
       }
+      download_links: {
+        Row: {
+          id: string
+          token: string
+          publication_id: string
+          created_by: string
+          created_at: string
+          expires_at: string
+          used_at: string | null
+          used_user_agent: string | null
+          revoked_at: string | null
+          note: string | null
+        }
+        Insert: {
+          id?: string
+          token?: string
+          publication_id: string
+          created_by?: string
+          created_at?: string
+          expires_at?: string
+          used_at?: string | null
+          used_user_agent?: string | null
+          revoked_at?: string | null
+          note?: string | null
+        }
+        Update: {
+          id?: string
+          token?: string
+          publication_id?: string
+          created_by?: string
+          created_at?: string
+          expires_at?: string
+          used_at?: string | null
+          used_user_agent?: string | null
+          revoked_at?: string | null
+          note?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "download_links_publication_id_fkey"
+            columns: ["publication_id"]
+            isOneToOne: false
+            referencedRelation: "publications"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       comments: {
         Row: {
           content: string
@@ -2043,6 +2090,16 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      download_link_info: {
+        Args: { _token: string }
+        Returns: {
+          author: string
+          category: string
+          expires_at: string
+          status: string
+          title: string
+        }[]
+      }
       admin_grant_premium: {
         Args: { _days?: number; _note?: string; _user_id: string }
         Returns: {

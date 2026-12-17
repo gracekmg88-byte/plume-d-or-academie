@@ -81,6 +81,7 @@ const AdminPremium = lazy(() => import("./pages/admin/AdminPremium"));
 const AdminSeo = lazy(() => import("./pages/admin/AdminSeo"));
 const AdminDownloads = lazy(() => import("./pages/admin/AdminDownloads"));
 const AdminModeration = lazy(() => import("./pages/admin/AdminModeration"));
+const Telecharger = lazy(() => import("./pages/Telecharger"));
 const Auteur = lazy(() => import("./pages/Auteur"));
 const AdminAuthLogs = lazy(() => import("./pages/admin/AdminAuthLogs"));
 const CatalogDiagnostic = lazy(() => import("./pages/CatalogDiagnostic"));
@@ -487,6 +488,7 @@ function AnimatedRoutes() {
           <Route path="/guide-article" element={<GuideArticle />} />
           <Route path="/catalogue" element={<Catalogue />} />
           <Route path="/chat" element={<Chat />} />
+          <Route path="/telecharger/:token" element={<Telecharger />} />
           <Route path="/installer" element={<NotFound />} />
           <Route path="/verify/:number" element={<VerifyCertificate />} />
           <Route path="/verification" element={<VerifyHome />} />

@@ -19,6 +19,7 @@ import { LibraryLayoutSettings } from "@/components/admin/LibraryLayoutSettings"
 import { HomepageLayoutSettings } from "@/components/admin/HomepageLayoutSettings";
 import { AdjustViewsButton } from "@/components/admin/AdjustViewsButton";
 import { ModerationCard } from "@/components/admin/ModerationCard";
+import { ShareDownloadLinkButton } from "@/components/admin/ShareDownloadLinkButton";
 import { Badge } from "@/components/ui/badge";
 import {
   Tooltip,
@@ -526,28 +527,8 @@ export default function AdminDashboard() {
                               </TooltipContent>
                             </Tooltip>
                           </TooltipProvider>
-                          {pub.file_url && (
-                            <TooltipProvider>
-                              <Tooltip>
-                                <TooltipTrigger asChild>
-                                  <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    className="text-green-600"
-                                    onClick={() => {
-                                      navigator.clipboard.writeText(pub.file_url!);
-                                      toast.success("Lien de téléchargement copié !");
-                                    }}
-                                  >
-                                    <Download className="h-4 w-4" />
-                                  </Button>
-                                </TooltipTrigger>
-                                <TooltipContent>
-                                  <p>Copier le lien de téléchargement</p>
-                                </TooltipContent>
-                              </Tooltip>
-                            </TooltipProvider>
-                          )}
+                          {/* Lien à usage unique (expire après le premier téléchargement) */}
+                          <ShareDownloadLinkButton publicationId={pub.id} title={pub.title} />
                           <Link to={`/admin/publication/${pub.id}`}>
                             <Button variant="ghost" size="icon">
                               <Edit className="h-4 w-4" />

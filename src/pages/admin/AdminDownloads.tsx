@@ -12,6 +12,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { useDownloadSetting } from "@/hooks/useDownloadSetting";
 import { BACK_TO_DASHBOARD_STATE } from "@/lib/admin-nav";
 import { cn } from "@/lib/utils";
+import { DownloadLinksCard } from "@/components/admin/DownloadLinksCard";
+import { ShareDownloadLinkButton } from "@/components/admin/ShareDownloadLinkButton";
 
 interface Row {
   id: string;
@@ -197,6 +199,8 @@ export default function AdminDownloads() {
           </div>
         </div>
 
+        <DownloadLinksCard />
+
         {isLoading ? (
           <div className="py-10 flex justify-center"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>
         ) : rows.length === 0 ? (
@@ -219,6 +223,7 @@ export default function AdminDownloads() {
                 <span className={cn("text-xs hidden sm:inline w-16 text-right", r.allow_download ? "text-emerald-600" : "text-destructive")}>
                   {r.allow_download ? "Autorisé" : "Bloqué"}
                 </span>
+                <ShareDownloadLinkButton publicationId={r.id} title={r.title} className="text-primary shrink-0" />
                 <Switch checked={r.allow_download} disabled={setAllowed.isPending}
                   aria-label={`Téléchargement de ${r.title}`}
                   onCheckedChange={(v) => setAllowed.mutate({ ids: [r.id], allow: v })} />
