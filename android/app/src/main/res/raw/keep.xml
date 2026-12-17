@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ressources appelées par leur nom (getIdentifier) : jamais retirées par shrinkResources.
+     Écran de démarrage (plugin SplashScreen), icônes de l'appli et des notifications. -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@drawable/splash,@drawable/splash*,@drawable/ic_*,@mipmap/*,@xml/*" />
