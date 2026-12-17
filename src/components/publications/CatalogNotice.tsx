@@ -1,8 +1,9 @@
 // Notice bibliographique de la fiche publique : les informations de catalogage d'un ouvrage,
 // présentées comme dans un catalogue de bibliothèque. Seules les rubriques remplies s'affichent.
+// Repliée par défaut (bloc « Voir la notice ») ; le texte reste dans la page pour les moteurs de recherche.
 // Les mots-clés et la discipline mènent à la recherche de la bibliothèque.
 import { Link } from "react-router-dom";
-import { Library } from "lucide-react";
+import { ChevronDown, Library } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { catalogIsbn, catalogPublisher, catalogYear, cleanKeywords, deweyText, languageLabel, type CatalogFields } from "@/lib/catalog";
 
@@ -59,11 +60,17 @@ export function CatalogNotice(p: CatalogNoticeProps) {
   );
 
   return (
-    <section aria-labelledby="notice-title" className="rounded-xl border border-border bg-card p-5">
-      <h2 id="notice-title" className="font-serif text-lg font-semibold text-foreground mb-3 flex items-center gap-2">
-        <Library className="h-5 w-5 text-amber-600" /> {t("notice.title")}
-      </h2>
-      <dl className="grid grid-cols-1 sm:grid-cols-[minmax(9rem,auto)_1fr] gap-x-4 gap-y-1.5 text-sm">
+    <details aria-labelledby="notice-title" className="group rounded-xl border border-border bg-card">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-4 [&::-webkit-details-marker]:hidden">
+        <h2 id="notice-title" className="font-serif text-lg font-semibold text-foreground flex items-center gap-2">
+          <Library className="h-5 w-5 text-amber-600" /> {t("notice.title")}
+        </h2>
+        <span className="flex shrink-0 items-center gap-1 text-sm font-medium text-amber-700 dark:text-amber-500">
+          <span className="group-open:hidden">{t("notice.show")}</span>
+          <ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" />
+        </span>
+      </summary>
+      <dl className="grid grid-cols-1 sm:grid-cols-[minmax(9rem,auto)_1fr] gap-x-4 gap-y-1.5 text-sm px-5 pb-5">
         {rows.map((r) => (
           <div key={r.label} className="contents">
             <dt className="text-muted-foreground">{r.label}</dt>
@@ -71,6 +78,6 @@ export function CatalogNotice(p: CatalogNoticeProps) {
           </div>
         ))}
       </dl>
-    </section>
+    </details>
   );
 }
