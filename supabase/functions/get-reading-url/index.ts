@@ -50,7 +50,7 @@ Deno.serve(async (req) => {
 
     const { data: pub, error: pubErr } = await admin
       .from("publications")
-      .select("id, is_published, access_level, file_url, premium_file_path, preview_file_path, preview_pages, preview_total_pages, page_count")
+      .select("id, is_published, access_level, file_url, premium_file_path, preview_file_path, preview_url, preview_pages, preview_total_pages, page_count")
       .eq("id", publicationId)
       .maybeSingle();
     if (pubErr) throw pubErr;
@@ -75,10 +75,12 @@ Deno.serve(async (req) => {
       // Lecture complète refusée : on joint, s'il existe, l'aperçu gratuit (premières pages seulement).
       const denied = async (error: string, code: string, status: number) => {
         const extra: Record<string, unknown> = {};
-        if (pub.preview_file_path) {
-          const { data: p } = await admin.storage.from("premium-files").createSignedUrl(pub.preview_file_path, SIGNED_URL_SECONDS);
-          if (p?.signedUrl) {
-            extra.preview_url = p.signedUrl;
+        if (pub.preview_url || pub.preview_file_path) {
+          // Adresse publique (bucket « previews ») ; à défaut, lien signé vers l'ancienne copie privée.
+          const url = pub.preview_url
+            ?? (await admin.storage.from("premium-files").createSignedUrl(pub.preview_file_path, SIGNED_URL_SECONDS)).data?.signedUrl;
+          if (url) {
+            extra.preview_url = url;
             extra.preview_pages = pub.preview_pages;
             extra.total_pages = pub.preview_total_pages ?? pub.page_count;
           }

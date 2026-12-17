@@ -3,7 +3,8 @@
 //
 // Appelé par la base (clé de service) quand un ouvrage devient Premium ou que son fichier change,
 // ou par un administrateur. Le PDF complet (bucket privé premium-files) n'est jamais exposé :
-// l'aperçu est un fichier séparé, previews/<id>.pdf, dans le même bucket privé.
+// l'aperçu est un fichier séparé, <id>.pdf, dans le bucket PUBLIC « previews » (lisible par tous,
+// pour que le lecteur l'ouvre dès le clic). Une copie reste dans premium-files/previews/.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { PDFDocument } from "https://esm.sh/pdf-lib@1.17.1";
 
@@ -62,7 +63,7 @@ Deno.serve(async (req) => {
     const total = src.getPageCount();
     const n = previewPageCount(total);
     if (n < 1) {
-      await admin.from("publications").update({ preview_file_path: null, preview_pages: null }).eq("id", id);
+      await admin.from("publications").update({ preview_file_path: null, preview_pages: null, preview_url: null }).eq("id", id);
       return json({ ok: true, preview_pages: 0, total });
     }
     const out = await PDFDocument.create();
@@ -73,7 +74,13 @@ Deno.serve(async (req) => {
     const path = `previews/${id}.pdf`;
     const { error: upErr } = await admin.storage.from("premium-files").upload(path, bytes, { contentType: "application/pdf", upsert: true });
     if (upErr) throw upErr;
-    await admin.from("publications").update({ preview_file_path: path, preview_pages: n, preview_total_pages: total }).eq("id", id);
+    const { error: pubUpErr } = await admin.storage.from("previews").upload(`${id}.pdf`, bytes, {
+      contentType: "application/pdf", upsert: true, cacheControl: "31536000",
+    });
+    if (pubUpErr) throw pubUpErr;
+    // ?v= : nouvelle adresse à chaque aperçu refait (le navigateur garde l'aperçu 1 an).
+    const previewUrl = `${admin.storage.from("previews").getPublicUrl(`${id}.pdf`).data.publicUrl}?v=${Date.now()}`;
+    await admin.from("publications").update({ preview_file_path: path, preview_pages: n, preview_total_pages: total, preview_url: previewUrl }).eq("id", id);
     return json({ ok: true, preview_pages: n, total, size: bytes.length });
   } catch (e) {
     console.error("make-preview", id, e?.message ?? e);

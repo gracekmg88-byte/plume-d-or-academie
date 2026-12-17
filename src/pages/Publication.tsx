@@ -31,7 +31,7 @@ import { publicationSeo, SITE_URL, type SeoPublication } from "@/seo/pageSeo";
 import { CiteButton } from "@/components/publications/CiteButton";
 import { CatalogNotice } from "@/components/publications/CatalogNotice";
 import type { CatalogFields } from "@/lib/catalog";
-import { useReadingUrl, ReadingAccessError, usePremiumEnforced } from "@/hooks/usePremium";
+import { useReadingUrl, ReadingAccessError, usePremiumEnforced, type ReadingPreview } from "@/hooks/usePremium";
 import { Breadcrumb } from "@/components/publications/Breadcrumb";
 import { SimilarBooks } from "@/components/publications/SimilarBooks";
 import { buildPublicationPath, buildAuthorPath, parseSlugSuffix, categoryPath } from "@/lib/slug";
@@ -299,9 +299,26 @@ export default function Publication() {
     if (subscriptionLoading || adminChecking || isAdmin || isPremium) return null;
     return { code: "premium_required" as const, message: "Ce document est réservé aux abonnés Premium." };
   })();
-  const readingDenied: { code: string; message: string } | null = serverDenied ?? predictedDenied;
-  // Ouvrage réservé aux abonnés : aperçu gratuit des premières pages, délivré par le serveur.
-  const preview = serverDenied?.preview ?? null;
+  // Ouvrage réservé aux abonnés, lecteur non abonné : l'aperçu gratuit (premières pages, adresse
+  // publique) s'ouvre DÈS LE CLIC, sans attendre la réponse du serveur ni afficher le cadenas.
+  // Le PDF complet n'est jamais concerné : il reste délivré par le serveur aux seuls abonnés.
+  const instantPreview: ReadingPreview | null = (() => {
+    const p = publication as {
+      access_level?: string | null; preview_url?: string | null; preview_pages?: number | null;
+      preview_total_pages?: number | null; page_count?: number | null;
+    } | undefined;
+    if (!isOnline || p?.access_level !== "premium" || !p.preview_url?.startsWith("https://")) return null;
+    if (premiumEnforced === false || !authReady || readingUrl) return null;
+    if (user && (subscriptionLoading || adminChecking || isAdmin || isPremium)) return null;
+    return { url: p.preview_url, pages: p.preview_pages || 10, totalPages: p.preview_total_pages ?? p.page_count ?? null };
+  })();
+  const readingDenied: { code: string; message: string } | null = serverDenied ?? predictedDenied ?? (instantPreview
+    ? user
+      ? { code: "premium_required", message: "Ce document est réservé aux abonnés Premium." }
+      : { code: "login_required", message: "Connectez-vous pour lire ce document réservé aux abonnés." }
+    : null);
+  // Aperçu gratuit des premières pages (adresse connue dès le clic, sinon délivrée par le serveur).
+  const preview = instantPreview ?? serverDenied?.preview ?? null;
   // « Connectez-vous… » affiché : le lecteur va sans doute toucher « Se connecter » → bouton Google préchargé.
   useEffect(() => {
     if (readingDenied?.code === "login_required") void import("@/lib/google-gsi").then((m) => m.preloadGoogleSignIn());
