@@ -141,8 +141,8 @@ export default function Confidentialite() {
   return (
     <Layout>
       <SEO
-        title="Confidentialité & sécurité — KMG Bibliothèque"
-        description="Page maintenue par KMG Multi Services expliquant comment Plume d'Or KMG protège vos données, vos lectures et vos contenus déposés."
+        title="Politique de confidentialité — KMG Mémoires & Livres PDF | KMG Bibliothèque"
+        description="Politique de confidentialité de l'application KMG Mémoires & Livres PDF et du site KMG Bibliothèque, publiés par KOT MUNON GRÂCE (KMG Multi Services)."
         path="/confidentialite"
       />
 
@@ -154,8 +154,15 @@ export default function Confidentialite() {
             Confiance & confidentialité
           </div>
           <h1 className="font-serif text-3xl md:text-4xl lg:text-5xl font-bold text-secondary-foreground mb-4">
-            Confidentialité & sécurité
+            Politique de confidentialité
           </h1>
+          <p className="text-secondary-foreground/90 text-base md:text-lg leading-relaxed mb-4">
+            Cette politique de confidentialité s'applique à l'application Android{" "}
+            <strong className="text-secondary-foreground">KMG Mémoires &amp; Livres PDF</strong> (Google Play) et au
+            site <strong className="text-secondary-foreground">www.kmgbibliotheque.com</strong> (KMG Bibliothèque).
+            Ils sont publiés par <strong className="text-secondary-foreground">KOT MUNON GRÂCE</strong> (KMG Multi
+            Services), développeur de l'application sur Google Play. Contact : kmgmultiservices98@gmail.com.
+          </p>
           <p className="text-secondary-foreground/85 text-base md:text-lg leading-relaxed">
             Cette page est maintenue par <strong className="text-secondary-foreground">KMG Multi Services</strong>, éditeur de Plume d'Or
             KMG, pour répondre aux questions courantes sur la sécurité, la confidentialité et la

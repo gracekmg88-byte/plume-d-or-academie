@@ -157,12 +157,13 @@ export const STATIC_PAGES: Record<string, StaticDef> = {
     schemaType: "WebPage",
   },
   "/confidentialite": {
-    title: "Confidentialité & sécurité — KMG Bibliothèque",
+    title: "Politique de confidentialité — KMG Mémoires & Livres PDF | KMG Bibliothèque",
     description:
-      "Page maintenue par KMG Multi Services expliquant comment Plume d'Or KMG protège vos données, vos lectures et vos contenus déposés.",
-    h1: "Confidentialité & sécurité",
+      "Politique de confidentialité de l'application KMG Mémoires & Livres PDF et du site KMG Bibliothèque, publiés par KOT MUNON GRÂCE (KMG Multi Services).",
+    h1: "Politique de confidentialité",
     paragraphs: [
-      "Cette page, maintenue par KMG Multi Services, explique comment KMG Bibliothèque protège vos données, vos lectures et vos contenus déposés.",
+      "Cette politique de confidentialité s'applique à l'application Android KMG Mémoires & Livres PDF (Google Play) et au site www.kmgbibliotheque.com (KMG Bibliothèque). Ils sont publiés par KOT MUNON GRÂCE (KMG Multi Services), développeur de l'application sur Google Play. Contact : kmgmultiservices98@gmail.com.",
+      "Elle explique quelles données sont collectées (compte, lectures, contenus déposés), à quoi elles servent, quels prestataires les traitent, combien de temps elles sont conservées et comment supprimer votre compte (www.kmgbibliotheque.com/suppression-compte).",
     ],
     schemaType: "WebPage",
   },
