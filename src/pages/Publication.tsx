@@ -672,7 +672,7 @@ export default function Publication() {
           </div>
 
           {/* Content */}
-          <div className="lg:col-span-2 space-y-6">
+          <div className="lg:col-span-2 space-y-6 min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
               <Badge className={cn("text-sm", config.className)}>
                 <Icon className="h-4 w-4 mr-1" />
