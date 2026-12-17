@@ -133,6 +133,25 @@ Deno.serve(async (req) => {
     });
     if (rpcErr) throw new Error(`Activation impossible : ${rpcErr.message}`);
 
+    // Achat test (compte « testeur de licence ») : Google n'accorde que quelques minutes, rien n'est
+    // payé. On garde la durée fixée par Google au lieu de la durée complète de la formule.
+    let period = sub;
+    if (g.testPurchase && sub?.id && sub.payment_provider === "google_play" && sub.provider_reference === orderId) {
+      const googleEnd = Date.parse(line.expiryTime ?? "");
+      const end = new Date(Math.max(Number.isFinite(googleEnd) ? googleEnd : 0, Date.now() + 60_000));
+      const { data: shortened, error: testErr } = await admin.from("subscriptions")
+        .update({
+          started_at: new Date().toISOString(),
+          expires_at: end.toISOString(),
+          note: "Achat test Google Play : durée fixée par Google",
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", sub.id).gt("expires_at", end.toISOString()).select().maybeSingle();
+      if (testErr) throw new Error(`Achat test : durée non corrigée : ${testErr.message}`);
+      if (shortened) period = shortened;
+      await admin.rpc("refresh_premium_status", { _user_id: user.id });
+    }
+
     // Confirmation à Google (obligatoire sous 3 jours, sinon remboursement automatique).
     if (g.acknowledgementState !== "ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED") {
       const ack = await fetch(`${API}/applications/${PACKAGE_NAME}/purchases/subscriptions/${encodeURIComponent(productId)}/tokens/${encodeURIComponent(purchaseToken)}:acknowledge`, {
@@ -146,7 +165,7 @@ Deno.serve(async (req) => {
     }
 
     const { data: expires } = await admin.rpc("premium_expires_at", { _user_id: user.id });
-    return json({ success: true, plan: plan.name, period_end: sub?.expires_at ?? null, premium_expires_at: expires ?? null, test: !!g.testPurchase });
+    return json({ success: true, plan: plan.name, period_end: period?.expires_at ?? null, premium_expires_at: expires ?? null, test: !!g.testPurchase });
   } catch (e) {
     console.error("google-play-verify", e);
     return json({ error: "La vérification de l'achat a échoué. Réessayez : votre achat n'est pas perdu." }, 500);
