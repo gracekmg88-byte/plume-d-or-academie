@@ -18,6 +18,7 @@ import { FeaturedCarouselPreview } from "@/components/admin/FeaturedCarouselPrev
 import { LibraryLayoutSettings } from "@/components/admin/LibraryLayoutSettings";
 import { HomepageLayoutSettings } from "@/components/admin/HomepageLayoutSettings";
 import { AdjustViewsButton } from "@/components/admin/AdjustViewsButton";
+import { ModerationCard } from "@/components/admin/ModerationCard";
 import { Badge } from "@/components/ui/badge";
 import {
   Tooltip,
@@ -289,6 +290,7 @@ export default function AdminDashboard() {
               </div>
             </div>
           </Link>
+          <ModerationCard />
           <Link to="/admin/espace-auteurs" className="block">
             <div className="bg-card rounded-xl border border-border p-6 hover:shadow-elegant transition-all">
               <div className="flex items-center gap-4">

@@ -32,6 +32,10 @@ export function NotificationCenter() {
       navigate("/espace-auteur?onglet=ouvrages");
     } else if (notification.type === "author_admin") {
       navigate("/admin/espace-auteurs");
+    } else if (notification.type === "moderation") {
+      navigate("/admin/moderation");
+    } else if (notification.type === "chat") {
+      navigate("/chat");
     } else if (notification.type === "subscription") {
       // Rappel d'expiration de l'abonnement Premium → profil (section « Mon abonnement »).
       navigate("/profil");

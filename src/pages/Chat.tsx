@@ -11,6 +11,11 @@ import { toast } from "sonner";
 import { format } from "date-fns";
 import { fr, enUS } from "date-fns/locale";
 import { cn } from "@/lib/utils";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
+  AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { ReportButton, communityErrorMessage } from "@/components/community/ReportButton";
 
 interface ChatMessage {
   id: string;
@@ -28,18 +33,21 @@ export default function Chat() {
   const [newMessage, setNewMessage] = useState("");
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
+  const [loadError, setLoadError] = useState(false);
+  const [toDelete, setToDelete] = useState<string | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
 
-  // Fetch messages
+  // Les 200 messages les PLUS RÉCENTS (lisibles aussi par les visiteurs), du plus ancien au plus récent.
   useEffect(() => {
     const fetchMessages = async () => {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from("chat_messages")
         .select("*")
-        .order("created_at", { ascending: true })
+        .order("created_at", { ascending: false })
         .limit(200);
-      if (data) setMessages(data as ChatMessage[]);
+      if (error) setLoadError(true);
+      else setMessages(((data ?? []) as ChatMessage[]).reverse());
       setLoading(false);
     };
     fetchMessages();
@@ -53,7 +61,8 @@ export default function Chat() {
         "postgres_changes",
         { event: "INSERT", schema: "public", table: "chat_messages" },
         (payload) => {
-          setMessages((prev) => [...prev, payload.new as ChatMessage]);
+          const msg = payload.new as ChatMessage;
+          setMessages((prev) => (prev.some((m) => m.id === msg.id) ? prev : [...prev, msg]));
         }
       )
       .on(
@@ -80,17 +89,15 @@ export default function Chat() {
     if (!newMessage.trim() || !user) return;
 
     setSending(true);
-    const userName =
-      user.user_metadata?.full_name || user.email?.split("@")[0] || "Anonyme";
-
+    // Le nom affiché est fixé par le serveur (nom du profil), comme la limite anti-spam.
     const { error } = await supabase.from("chat_messages").insert({
       user_id: user.id,
-      user_name: userName,
+      user_name: "",
       content: newMessage.trim().slice(0, 500),
     });
 
     if (error) {
-      toast.error(t("chat.error"));
+      toast.error(communityErrorMessage(error, t("chat.error")));
     } else {
       setNewMessage("");
     }
@@ -98,13 +105,17 @@ export default function Chat() {
   };
 
   const handleDelete = async (messageId: string) => {
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from("chat_messages")
       .delete()
-      .eq("id", messageId);
-    if (!error) {
-      toast.success(t("chat.deleted"));
+      .eq("id", messageId)
+      .select("id");
+    if (error || !data?.length) {
+      toast.error("Le message n'a pas pu être supprimé.");
+      return;
     }
+    setMessages((prev) => prev.filter((m) => m.id !== messageId));
+    toast.success(t("chat.deleted"));
   };
 
   return (
@@ -128,6 +139,10 @@ export default function Chat() {
             {loading ? (
               <div className="flex items-center justify-center h-full">
                 <div className="animate-pulse text-muted-foreground">...</div>
+              </div>
+            ) : loadError ? (
+              <div className="flex items-center justify-center h-full text-muted-foreground text-center text-sm">
+                Les messages n'ont pas pu être chargés. Vérifiez votre connexion puis rechargez la page.
               </div>
             ) : messages.length === 0 ? (
               <div className="flex items-center justify-center h-full text-muted-foreground text-center">
@@ -176,15 +191,20 @@ export default function Chat() {
                         })}
                       </p>
                     </div>
-                    {(isOwn || isAdmin) && (
-                      <button
-                        onClick={() => handleDelete(msg.id)}
-                        className="opacity-0 group-hover:opacity-100 self-center transition-opacity text-destructive/60 hover:text-destructive"
-                        title="Supprimer"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    )}
+                    {/* Toujours visibles sur téléphone ; au survol sur ordinateur. */}
+                    <div className="self-center flex flex-col gap-2 md:opacity-0 md:group-hover:opacity-100 md:focus-within:opacity-100 transition-opacity">
+                      {(isOwn || isAdmin) && (
+                        <button
+                          onClick={() => setToDelete(msg.id)}
+                          className="text-destructive/60 hover:text-destructive"
+                          title="Supprimer"
+                          aria-label="Supprimer ce message"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                      {user && !isOwn && <ReportButton kind="chat" targetId={msg.id} />}
+                    </div>
                   </div>
                 );
               })
@@ -222,6 +242,24 @@ export default function Chat() {
           </div>
         </div>
       </div>
+
+      <AlertDialog open={!!toDelete} onOpenChange={(o) => !o && setToDelete(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Supprimer ce message ?</AlertDialogTitle>
+            <AlertDialogDescription>Le message disparaîtra du chat pour tout le monde.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Annuler</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={() => { if (toDelete) void handleDelete(toDelete); setToDelete(null); }}
+            >
+              Supprimer
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Layout>
   );
 }

@@ -33,23 +33,13 @@ export function useComments(publicationId: string) {
   const addComment = useMutation({
     mutationFn: async (content: string) => {
       if (!user) throw new Error("Not authenticated");
-
-      // Get user name from profile
-      const { data: profile } = await supabase
-        .from("user_profiles")
-        .select("full_name, email")
-        .eq("user_id", user.id)
-        .single();
-
-      const userName = profile?.full_name || profile?.email || "Utilisateur";
-
-      const { error } = await supabase.from("comments").insert([{
+      // Nom affiché, longueur et anti-spam : fixés par le serveur (jamais l'adresse e-mail).
+      const { error } = await supabase.from("comments").insert({
         publication_id: publicationId,
         user_id: user.id,
-        user_name: userName,
+        user_name: "",
         content,
-      }] as any);
-
+      });
       if (error) throw error;
     },
     onSuccess: () => {
@@ -59,11 +49,13 @@ export function useComments(publicationId: string) {
 
   const deleteComment = useMutation({
     mutationFn: async (commentId: string) => {
-      const { error } = await supabase
+      const { data, error } = await supabase
         .from("comments")
         .delete()
-        .eq("id", commentId);
+        .eq("id", commentId)
+        .select("id");
       if (error) throw error;
+      if (!data?.length) throw new Error("Suppression refusée");
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["comments", publicationId] });
@@ -75,7 +67,7 @@ export function useComments(publicationId: string) {
     isLoading,
     addComment: addComment.mutateAsync,
     isAdding: addComment.isPending,
-    deleteComment: deleteComment.mutate,
+    deleteComment: deleteComment.mutateAsync,
     canDelete: (comment: Comment) =>
       user?.id === comment.user_id || isAdmin,
   };

@@ -737,6 +737,54 @@ export type Database = {
         }
         Relationships: []
       }
+      content_reports: {
+        Row: {
+          id: string
+          kind: string
+          target_id: string
+          publication_id: string | null
+          reporter_id: string
+          reason: string | null
+          target_user_id: string | null
+          target_user_name: string | null
+          content_snapshot: string | null
+          status: string
+          created_at: string
+          resolved_at: string | null
+          resolved_by: string | null
+        }
+        Insert: {
+          id?: string
+          kind: string
+          target_id: string
+          publication_id?: string | null
+          reporter_id?: string
+          reason?: string | null
+          target_user_id?: string | null
+          target_user_name?: string | null
+          content_snapshot?: string | null
+          status?: string
+          created_at?: string
+          resolved_at?: string | null
+          resolved_by?: string | null
+        }
+        Update: {
+          id?: string
+          kind?: string
+          target_id?: string
+          publication_id?: string | null
+          reporter_id?: string
+          reason?: string | null
+          target_user_id?: string | null
+          target_user_name?: string | null
+          content_snapshot?: string | null
+          status?: string
+          created_at?: string
+          resolved_at?: string | null
+          resolved_by?: string | null
+        }
+        Relationships: []
+      }
       comments: {
         Row: {
           content: string

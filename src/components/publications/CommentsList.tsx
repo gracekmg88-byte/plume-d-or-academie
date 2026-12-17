@@ -9,6 +9,11 @@ import { fr } from "date-fns/locale";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { Link } from "react-router-dom";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
+  AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { ReportButton, communityErrorMessage } from "@/components/community/ReportButton";
 
 interface CommentsListProps {
   publicationId: string;
@@ -19,6 +24,7 @@ export function CommentsList({ publicationId }: CommentsListProps) {
   const { comments, isLoading, addComment, isAdding, deleteComment, canDelete } =
     useComments(publicationId);
   const [newComment, setNewComment] = useState("");
+  const [toDelete, setToDelete] = useState<string | null>(null);
 
   const handleSubmit = async () => {
     const trimmed = newComment.trim();
@@ -31,14 +37,18 @@ export function CommentsList({ publicationId }: CommentsListProps) {
       await addComment(trimmed);
       setNewComment("");
       toast.success("Commentaire ajouté !");
-    } catch {
-      toast.error("Erreur lors de l'ajout du commentaire.");
+    } catch (e) {
+      toast.error(communityErrorMessage(e as { message?: string }, "Erreur lors de l'ajout du commentaire."));
     }
   };
 
-  const handleDelete = (commentId: string) => {
-    deleteComment(commentId);
-    toast.success("Commentaire supprimé.");
+  const handleDelete = async (commentId: string) => {
+    try {
+      await deleteComment(commentId);
+      toast.success("Commentaire supprimé.");
+    } catch {
+      toast.error("Le commentaire n'a pas pu être supprimé.");
+    }
   };
 
   return (
@@ -131,16 +141,22 @@ export function CommentsList({ publicationId }: CommentsListProps) {
                     </p>
                   </div>
                 </div>
-                {canDelete(comment) && (
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="h-7 w-7 text-muted-foreground hover:text-destructive"
-                    onClick={() => handleDelete(comment.id)}
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </Button>
-                )}
+                <div className="flex items-center gap-1">
+                  {user && user.id !== comment.user_id && (
+                    <ReportButton kind="comment" targetId={comment.id} className="h-7 w-7 inline-flex items-center justify-center" />
+                  )}
+                  {canDelete(comment) && (
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-7 w-7 text-muted-foreground hover:text-destructive"
+                      onClick={() => setToDelete(comment.id)}
+                      aria-label="Supprimer ce commentaire"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </Button>
+                  )}
+                </div>
               </div>
               <p className="mt-3 text-sm text-foreground/90 whitespace-pre-wrap leading-relaxed">
                 {comment.content}
@@ -149,6 +165,23 @@ export function CommentsList({ publicationId }: CommentsListProps) {
           ))}
         </div>
       )}
+      <AlertDialog open={!!toDelete} onOpenChange={(o) => !o && setToDelete(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Supprimer ce commentaire ?</AlertDialogTitle>
+            <AlertDialogDescription>Il disparaîtra pour tous les lecteurs.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Annuler</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={() => { if (toDelete) void handleDelete(toDelete); setToDelete(null); }}
+            >
+              Supprimer
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
