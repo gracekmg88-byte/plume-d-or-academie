@@ -115,7 +115,29 @@ Deno.serve(async (req) => {
     const nextType = created?.next_action?.type ?? null;
     const redirectUrl = nextType === "redirect" ? created.next_action.url : null;
     if (!created?.id || (method === "card" && !redirectUrl)) {
-      throw new Error(`Réponse OPTGateway inattendue (next_action : ${nextType ?? "absent"})`);
+      // Diagnostic : on garde ce qu'OPTGateway a répondu (statut, motif, identifiant) pour pouvoir
+      // le transmettre à leur support. La réponse ne contient aucune clé : seulement l'état du paiement.
+      const remote = {
+        id: created?.id ?? null,
+        status: created?.status ?? null,
+        next_action: created?.next_action ?? null,
+        failure_reason: created?.failure_reason ?? created?.error?.message ?? created?.message ?? null,
+        failure_code: created?.failure_code ?? created?.error?.code ?? created?.code ?? null,
+        keys: created && typeof created === "object" ? Object.keys(created).slice(0, 30) : null,
+      };
+      await admin.from("payments").update({
+        provider_data: { mode: optMode(), method, flow: "direct", remote_response: remote },
+      }).eq("id", pay.id);
+      const detail = [remote.status && `statut ${remote.status}`, remote.failure_code, remote.failure_reason].filter(Boolean).join(" · ");
+      await admin.from("payments").update({
+        status: "failed",
+        failure_reason: `Réponse OPTGateway sans page bancaire (next_action : ${nextType ?? "absent"}${detail ? ` ; ${detail}` : ""})`.slice(0, 1000),
+      }).eq("id", pay.id);
+      paymentId = null;
+      return json({
+        error: "Le paiement par carte est momentanément indisponible chez notre prestataire. Aucun montant n'a été débité. Vous pouvez payer par mobile money (M-Pesa, Orange Money, Airtel Money) ou réessayer plus tard.",
+        reference,
+      }, 502);
     }
 
     await admin.from("payments").update({
