@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -24,10 +25,25 @@ export function AuthorProfileForm({ profile, submitLabel, onDone }: Props) {
     country: profile?.country ?? "",
     city: profile?.city ?? "",
   });
+  // « Je publie sous mon vrai nom » : un seul champ, utilisé comme nom affiché ET comme nom légal.
+  const [sameName, setSameName] = useState(() => {
+    if (!profile) return true;
+    const pen = (profile.pen_name ?? "").trim();
+    const legal = (profile.legal_name ?? "").trim();
+    // Égalité stricte : un enregistrement ne doit jamais modifier en douce le nom légal existant.
+    return !legal || pen === legal;
+  });
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
     setForm((f) => ({ ...f, [k]: e.target.value }));
 
-  const valid = form.pen_name.trim().length >= 2 && form.legal_name.trim().length >= 2 && form.biography.trim().length >= 30;
+  const toggleSameName = (checked: boolean) => {
+    setSameName(checked);
+    // En décochant, on pré-remplit le vrai nom avec le nom déjà saisi : l'auteur n'a qu'à changer le pseudonyme.
+    if (!checked) setForm((f) => ({ ...f, legal_name: f.legal_name.trim() ? f.legal_name : f.pen_name }));
+  };
+
+  const legalName = sameName ? form.pen_name : form.legal_name;
+  const valid = form.pen_name.trim().length >= 2 && legalName.trim().length >= 2 && form.biography.trim().length >= 30;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -36,7 +52,7 @@ export function AuthorProfileForm({ profile, submitLabel, onDone }: Props) {
       await save.mutateAsync({
         id: profile?.id,
         pen_name: form.pen_name.trim(),
-        legal_name: form.legal_name.trim() || null,
+        legal_name: legalName.trim() || null,
         biography: form.biography.trim() || null,
         phone: form.phone.trim() || null,
         country: form.country.trim() || null,
@@ -51,17 +67,36 @@ export function AuthorProfileForm({ profile, submitLabel, onDone }: Props) {
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div className="space-y-1.5">
-          <Label htmlFor="pen_name">Nom d'auteur (affiché aux lecteurs) *</Label>
-          <Input id="pen_name" value={form.pen_name} onChange={set("pen_name")} maxLength={200} required />
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="legal_name">Nom complet (état civil) *</Label>
-          <Input id="legal_name" value={form.legal_name} onChange={set("legal_name")} maxLength={200} required />
-          <p className="text-xs text-muted-foreground">Utilisé pour le contrat et les paiements, jamais affiché.</p>
-        </div>
+      <div className="flex items-start gap-2">
+        <Checkbox id="same_name" checked={sameName} onCheckedChange={(v) => toggleSameName(v === true)} className="mt-0.5" />
+        <Label htmlFor="same_name" className="font-normal leading-snug cursor-pointer">
+          Je publie sous mon vrai nom
+          <span className="block text-xs text-muted-foreground">Décochez seulement si vous utilisez un pseudonyme (nom de plume).</span>
+        </Label>
       </div>
+      {sameName ? (
+        <div className="space-y-1.5">
+          <Label htmlFor="pen_name">Vos nom et prénom *</Label>
+          <Input id="pen_name" value={form.pen_name} onChange={set("pen_name")} maxLength={200} required
+            placeholder="Ex. : Jean Mukendi Kabasele" autoComplete="name" />
+          <p className="text-xs text-muted-foreground">Affiché aux lecteurs sur vos ouvrages, et utilisé pour le contrat et les paiements.</p>
+        </div>
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="space-y-1.5">
+            <Label htmlFor="pen_name">Nom affiché aux lecteurs (pseudonyme) *</Label>
+            <Input id="pen_name" value={form.pen_name} onChange={set("pen_name")} maxLength={200} required
+              placeholder="Ex. : Plume d'Or" />
+            <p className="text-xs text-muted-foreground">Le nom qui apparaîtra sur vos ouvrages.</p>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="legal_name">Votre vrai nom (comme sur votre pièce d'identité) *</Label>
+            <Input id="legal_name" value={form.legal_name} onChange={set("legal_name")} maxLength={200} required
+              placeholder="Ex. : Jean Mukendi Kabasele" autoComplete="name" />
+            <p className="text-xs text-muted-foreground">Sert au contrat et aux paiements. Jamais montré aux lecteurs.</p>
+          </div>
+        </div>
+      )}
       <div className="space-y-1.5">
         <Label htmlFor="biography">Biographie *</Label>
         <Textarea id="biography" value={form.biography} onChange={set("biography")} rows={5} maxLength={10000}
