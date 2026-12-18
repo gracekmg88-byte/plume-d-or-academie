@@ -121,8 +121,12 @@ Deno.serve(async (req) => {
         id: created?.id ?? null,
         status: created?.status ?? null,
         next_action: created?.next_action ?? null,
-        failure_reason: created?.failure_reason ?? created?.error?.message ?? created?.message ?? null,
-        failure_code: created?.failure_code ?? created?.error?.code ?? created?.code ?? null,
+        failure: created?.failure ?? null,
+        failure_reason: (typeof created?.failure === "string" ? created.failure : created?.failure?.message ?? created?.failure?.reason)
+          ?? created?.failure_reason ?? created?.error?.message ?? created?.message ?? null,
+        failure_code: created?.failure?.code ?? created?.failure_code ?? created?.error?.code ?? created?.code ?? null,
+        provider: created?.provider ?? null, wallet: created?.wallet ?? null, country: created?.country ?? null,
+        review_required: created?.review_required ?? null, amount_customer: created?.amount_customer ?? null,
         keys: created && typeof created === "object" ? Object.keys(created).slice(0, 30) : null,
       };
       await admin.from("payments").update({
