@@ -7,6 +7,8 @@ import { Badge } from "@/components/ui/badge";
 import { CachedImage } from "@/components/ui/cached-image";
 import { ProtectedPdfViewer } from "@/components/publications/ProtectedPdfViewer";
 import { AnnotationsPanel } from "@/components/publications/AnnotationsPanel";
+import { useAnnotations } from "@/hooks/useAnnotations";
+import { toast } from "sonner";
 import { AISummary } from "@/components/publications/AISummary";
 import { usePublication, useIncrementViews, useIncrementDownloads } from "@/hooks/usePublications";
 import { useAuth } from "@/hooks/useAuth";
@@ -48,6 +50,13 @@ const categoryConfig: Record<Category, { label: string; icon: typeof Book; class
 };
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+// Les protections anti-copie visent le document, pas ce que le lecteur écrit lui-même
+// (notes, commentaires) : dans un champ de saisie, sélection et copie restent permises.
+function isOwnTextTarget(target: EventTarget | null): boolean {
+  const el = target instanceof Element ? target : (target as Node | null)?.parentElement ?? null;
+  return !!el?.closest('textarea, input, [contenteditable="true"], [data-allow-copy]');
+}
 
 export default function Publication() {
   const { id: rawId, slug } = useParams<{ id: string; slug: string }>();
@@ -172,6 +181,19 @@ export default function Publication() {
   const [isCached, setIsCached] = useState(false);
   const [resumePage, setResumePage] = useState<number>(pageFromUrl || 1);
   const [currentViewPage, setCurrentViewPage] = useState<number>(pageFromUrl || 1);
+  // Notes et signets du lecteur : bouton signet et panneau « Notes » dans le lecteur.
+  const { notes: myNotes, bookmarks: myBookmarks, toggleBookmark } = useAnnotations(id ?? "");
+  const bookmarkedPages = useMemo(() => myBookmarks.map((b) => b.page_number), [myBookmarks]);
+  const [jumpRequest, setJumpRequest] = useState<{ page: number; seq: number } | null>(null);
+  const goToPage = useCallback((page: number) => setJumpRequest((r) => ({ page, seq: (r?.seq ?? 0) + 1 })), []);
+  const handleToggleBookmark = useCallback(async (page: number) => {
+    try {
+      const marked = await toggleBookmark.mutateAsync(page);
+      toast.success(marked ? t("notes.bookmarkAdded", { page: String(page) }) : t("notes.bookmarkRemoved"));
+    } catch {
+      toast.error(t("notes.error"));
+    }
+  }, [toggleBookmark, t]);
   // Page réellement affichée par le lecteur (0 = document pas encore chargé) : suivi des pages lues.
   const [displayedPage, setDisplayedPage] = useState(0);
   const { startReading, updateDuration, savePageProgress } = useTrackReading();
@@ -349,11 +371,13 @@ export default function Publication() {
 
   // Prevent copy, right-click and keyboard shortcuts
   const preventCopy = useCallback((e: Event) => {
+    if (e.type !== 'contextmenu' && isOwnTextTarget(e.target)) return;
     e.preventDefault();
     return false;
   }, []);
 
   const preventKeyboardShortcuts = useCallback((e: KeyboardEvent) => {
+    if (isOwnTextTarget(e.target) && e.key !== 'PrintScreen' && e.key !== 'p' && e.key !== 's') return;
     if (
       (e.ctrlKey && (e.key === 'c' || e.key === 'p' || e.key === 's' || e.key === 'a')) ||
       (e.metaKey && (e.key === 'c' || e.key === 'p' || e.key === 's' || e.key === 'a')) ||
@@ -565,6 +589,12 @@ export default function Publication() {
   // (src/seo/pageSeo.ts) — titre « Titre | Auteur | KMG Bibliothèque », JSON-LD, Open Graph.
   const seoPage = publicationSeo(displayPub as SeoPublication);
   const canonicalPath = seoPage.path;
+  const notesWork = {
+    title: displayPub.title,
+    author: displayPub.author,
+    year: (displayPub as { publication_year?: number | null }).publication_year ?? null,
+    url: `${SITE_URL}${canonicalPath}`,
+  };
   const coverAlt = seoPage.imageAlt;
   const authorPath = displayPub.author ? buildAuthorPath(displayPub.author) : null;
 
@@ -870,13 +900,37 @@ export default function Publication() {
                       onPageChange={handlePageChange}
                       onSourceError={handleSourceError}
                       onDisplayedPage={setDisplayedPage}
+                      renderNotes={({ page, close }) => (
+                        <AnnotationsPanel
+                          publicationId={id!}
+                          currentPage={page}
+                          onGoToPage={goToPage}
+                          work={notesWork}
+                          onClose={close}
+                          className="h-full rounded-none border-0"
+                        />
+                      )}
+                      notesCount={myNotes.length}
+                      hideNotesButtonOnWide
+                      bookmarkedPages={bookmarkedPages}
+                      onToggleBookmark={user ? handleToggleBookmark : undefined}
+                      jumpRequest={jumpRequest}
                     />
                     <p className="text-xs text-muted-foreground mt-2 flex items-center gap-1">
                       <Lock className="h-3 w-3" />
                       {t("pub.protected")}
                     </p>
                   </div>
-                  <AnnotationsPanel publicationId={id!} currentPage={currentViewPage} />
+                  {/* Grand écran : panneau à côté du lecteur. Téléphone et tablette : bouton « Notes » du lecteur. */}
+                  <div className="hidden xl:block">
+                    <AnnotationsPanel
+                      publicationId={id!}
+                      currentPage={currentViewPage}
+                      onGoToPage={goToPage}
+                      work={notesWork}
+                      className="xl:sticky xl:top-20 xl:max-h-[75vh]"
+                    />
+                  </div>
                 </div>
               </div>
             )}

@@ -55,6 +55,7 @@ const ResetPassword = lazy(loadResetPasswordPage);
 const Profil = lazy(loadProfilPage);
 const Abonnement = lazy(loadAbonnementPage);
 const AbonnementPaiement = lazy(() => import("./pages/AbonnementPaiement"));
+const MesNotes = lazy(() => import("./pages/MesNotes"));
 const AbonnementRetour = lazy(() => import("./pages/AbonnementRetour"));
 const AdminLogin = lazy(loadAdminLoginPage);
 const AdminDashboard = lazy(loadAdminDashboardPage);
@@ -469,6 +470,7 @@ function AnimatedRoutes() {
           <Route path="/auth" element={<Auth />} />
           <Route path="/reset-password" element={<ResetPassword />} />
           <Route path="/profil" element={<Profil />} />
+          <Route path="/profil/notes" element={<MesNotes />} />
           <Route path="/abonnement" element={<Abonnement />} />
           <Route path="/abonnement/payer" element={<AbonnementPaiement />} />
           <Route path="/abonnement/retour" element={<AbonnementRetour />} />

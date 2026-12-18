@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
-import { User, Mail, Crown, Calendar, LogOut, Star, BookOpen, Trash2, WifiOff, HardDrive, Feather, ChevronRight } from "lucide-react";
+import { User, Mail, Crown, Calendar, LogOut, Star, BookOpen, Trash2, WifiOff, HardDrive, Feather, ChevronRight, StickyNote } from "lucide-react";
 import { NotificationPreferencesCard } from "@/components/profile/NotificationPreferencesCard";
 import { PersonalizationCard } from "@/components/profile/PersonalizationCard";
 import { FavoritesSection } from "@/components/profile/FavoritesSection";
@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { useAuth } from "@/hooks/useAuth";
+import { useLanguage } from "@/contexts/LanguageContext";
 import { useSubscription } from "@/hooks/useSubscription";
 import { useBillingConfig } from "@/hooks/useBillingConfig";
 import { getAllOfflinePublications, removeOfflinePublication, type OfflinePublication } from "@/lib/offline-storage";
@@ -21,6 +22,7 @@ import { toast } from "sonner";
 
 export default function Profil() {
   const { user, loading, signOut, isAdmin } = useAuth();
+  const { t } = useLanguage();
   const { profile, isPremium, isLoading: profileLoading } = useSubscription();
   const { hidePremiumUI } = useBillingConfig();
   const navigate = useNavigate();
@@ -204,6 +206,18 @@ export default function Profil() {
               <MySubscriptionCard />
 
               <FavoritesSection />
+
+              {/* Mes notes et signets */}
+              <Link to="/profil/notes" className="flex items-center gap-4 rounded-xl border border-border p-4 hover:bg-accent/50 transition-colors">
+                <div className="h-11 w-11 shrink-0 rounded-full bg-primary/10 flex items-center justify-center">
+                  <StickyNote className="h-5 w-5 text-primary" />
+                </div>
+                <div className="min-w-0 flex-1 text-left">
+                  <div className="font-semibold text-foreground">{t("mynotes.profileCard")}</div>
+                  <div className="text-sm text-muted-foreground">{t("mynotes.profileCardText")}</div>
+                </div>
+                <ChevronRight className="h-5 w-5 text-muted-foreground" />
+              </Link>
 
               {/* Espace Auteur */}
               <Link to="/espace-auteur" className="flex items-center gap-4 rounded-xl border border-border p-4 hover:bg-accent/50 transition-colors">

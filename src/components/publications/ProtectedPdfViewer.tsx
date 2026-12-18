@@ -2,7 +2,7 @@ import { useState, useCallback, useEffect, useLayoutEffect, useMemo, useRef, typ
 import { Document, Page } from "react-pdf";
 import "react-pdf/dist/esm/Page/AnnotationLayer.css";
 import "react-pdf/dist/esm/Page/TextLayer.css";
-import { Lock, ZoomIn, ZoomOut, ChevronLeft, ChevronRight, AlertCircle, RefreshCw, Maximize2, Minimize2 } from "lucide-react";
+import { Lock, ZoomIn, ZoomOut, ChevronLeft, ChevronRight, AlertCircle, RefreshCw, Maximize2, Minimize2, StickyNote, Bookmark } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { readCachedPdf, storePdfInCache, stablePdfKey } from "@/lib/pdf-cache";
@@ -25,6 +25,17 @@ interface ProtectedPdfViewerProps {
   endPanel?: ReactNode;
   /** Aperçu : nombre total de pages de l'ouvrage complet, affiché dans le compteur. */
   fullPageCount?: number | null;
+  /** Panneau « Notes » : ouvert par-dessus la page, à l'intérieur du lecteur (donc visible en plein écran). */
+  renderNotes?: (ctx: { page: number; close: () => void }) => ReactNode;
+  /** Nombre de notes de l'ouvrage, affiché sur le bouton « Notes ». */
+  notesCount?: number;
+  /** Grand écran hors plein écran : le panneau est déjà affiché à côté du lecteur, le bouton est inutile. */
+  hideNotesButtonOnWide?: boolean;
+  /** Pages marquées d'un signet ; le bouton signet de la barre marque / démarque la page affichée. */
+  bookmarkedPages?: number[];
+  onToggleBookmark?: (page: number) => void;
+  /** Demande extérieure d'aller à une page (clic sur une note, un signet) ; seq change à chaque demande. */
+  jumpRequest?: { page: number; seq: number } | null;
 }
 
 const FULLSCREEN_PREF_PREFIX = "pdfViewer:fullscreen:";
@@ -53,7 +64,10 @@ type View = { dx: number; dy: number; r: number };
 type Gesture = { d0: number; m0: { x: number; y: number }; base: View; L: number; T: number };
 const IDENTITY: View = { dx: 0, dy: 0, r: 1 };
 
-export function ProtectedPdfViewer({ fileUrl, title, initialPage, onPageChange, onSourceError, onDisplayedPage, endPanel, fullPageCount }: ProtectedPdfViewerProps) {
+export function ProtectedPdfViewer({
+  fileUrl, title, initialPage, onPageChange, onSourceError, onDisplayedPage, endPanel, fullPageCount,
+  renderNotes, notesCount, hideNotesButtonOnWide, bookmarkedPages, onToggleBookmark, jumpRequest,
+}: ProtectedPdfViewerProps) {
   // Appli Android : captures d'écran bloquées tant que le lecteur est affiché.
   useBlockScreenCapture();
   const prefKey = useMemo(() => `${FULLSCREEN_PREF_PREFIX}${stablePdfKey(fileUrl)}`, [fileUrl]);
@@ -934,6 +948,25 @@ export function ProtectedPdfViewer({ fileUrl, title, initialPage, onPageChange, 
     setCurrentPage(next);
     onPageChange?.(next);
   };
+  // Aller à une page demandée de l'extérieur (note, signet). Le panneau des notes se referme sur
+  // téléphone pour laisser voir la page ; sur grand écran il reste ouvert.
+  const [notesOpen, setNotesOpen] = useState(false);
+  const lastJumpSeqRef = useRef<number | null>(jumpRequest?.seq ?? null);
+  useEffect(() => {
+    if (!jumpRequest || jumpRequest.seq === lastJumpSeqRef.current) return;
+    lastJumpSeqRef.current = jumpRequest.seq;
+    const max = numPagesRef.current || jumpRequest.page;
+    const target = Math.min(Math.max(1, jumpRequest.page), max);
+    setShowEnd(false);
+    if (target !== currentPageRef.current) {
+      lockHeight();
+      setCurrentPage(target);
+      onPageChangeRef.current?.(target);
+    }
+    if (typeof window !== "undefined" && window.innerWidth < 640) setNotesOpen(false);
+  }, [jumpRequest, lockHeight]);
+  const pageBookmarked = !!bookmarkedPages?.includes(currentPage);
+
   const zoomIn = () => { const c = viewCenter(); animateZoomTo(Math.min(maxScale(), scale * 1.25), c.x, c.y); };
   const zoomOut = () => { const c = viewCenter(); animateZoomTo(Math.max(minScale(), scale / 1.25), c.x, c.y); };
   const resetZoom = () => {
@@ -1018,17 +1051,17 @@ export function ProtectedPdfViewer({ fileUrl, title, initialPage, onPageChange, 
       {/* Toolbar */}
       <div className="flex items-center justify-between gap-2 bg-card border-b border-border px-3 py-2 flex-wrap">
         <div className="flex items-center gap-1">
-          <Button variant="ghost" size="icon" onClick={goToPrev} disabled={currentPage <= 1} className="h-8 w-8">
+          <Button variant="ghost" size="icon" onClick={goToPrev} disabled={currentPage <= 1} className="h-8 w-7 sm:w-8" aria-label="Page précédente">
             <ChevronLeft className="h-4 w-4" />
           </Button>
-          <span className="text-sm text-muted-foreground min-w-[70px] text-center">
+          <span className="text-sm text-muted-foreground min-w-[52px] sm:min-w-[70px] text-center">
             {showEnd ? (numPages || "…") : currentPage} / {fullPageCount || numPages || "…"}
           </span>
-          <Button variant="ghost" size="icon" onClick={goToNext} disabled={showEnd || (!endPanel && currentPage >= numPages)} className="h-8 w-8">
+          <Button variant="ghost" size="icon" onClick={goToNext} disabled={showEnd || (!endPanel && currentPage >= numPages)} className="h-8 w-7 sm:w-8" aria-label="Page suivante">
             <ChevronRight className="h-4 w-4" />
           </Button>
         </div>
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1 sm:gap-1.5">
           {/* Boutons secondaires : sur téléphone, on zoome en pinçant ou en tapotant deux fois. */}
           <Button variant="ghost" size="icon" onClick={zoomOut} disabled={atMin} className="hidden md:inline-flex h-8 w-8" aria-label="Réduire">
             <ZoomOut className="h-4 w-4" />
@@ -1036,7 +1069,9 @@ export function ProtectedPdfViewer({ fileUrl, title, initialPage, onPageChange, 
           <button
             type="button"
             onClick={resetZoom}
-            className="text-xs text-muted-foreground min-w-[44px] text-center hover:text-foreground transition-colors"
+            // Téléphone : masqué pour laisser la place aux boutons Signet et Notes (on y zoome en pinçant,
+            // et deux tapotements reviennent à 100 %).
+            className="hidden sm:inline-block text-xs text-muted-foreground min-w-[44px] text-center hover:text-foreground transition-colors"
             title="Ajuster à la largeur (pincez ou tapotez deux fois pour zoomer)"
           >
             <span ref={zoomLabelRef} />
@@ -1044,12 +1079,46 @@ export function ProtectedPdfViewer({ fileUrl, title, initialPage, onPageChange, 
           <Button variant="ghost" size="icon" onClick={zoomIn} disabled={atMax} className="hidden md:inline-flex h-8 w-8" aria-label="Agrandir">
             <ZoomIn className="h-4 w-4" />
           </Button>
+          {onToggleBookmark && (
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => onToggleBookmark(currentPage)}
+              disabled={loading || error || showEnd}
+              className={cn("h-8 w-7 sm:w-8", pageBookmarked && "text-primary")}
+              aria-pressed={pageBookmarked}
+              aria-label={pageBookmarked ? "Retirer le signet de cette page" : "Marquer cette page"}
+              title={pageBookmarked ? "Retirer le signet de cette page" : "Marquer cette page"}
+            >
+              <Bookmark className="h-4 w-4" fill={pageBookmarked ? "currentColor" : "none"} />
+            </Button>
+          )}
+          {renderNotes && (
+            <Button
+              variant={notesOpen ? "secondary" : "ghost"}
+              size="sm"
+              onClick={() => setNotesOpen((o) => !o)}
+              className={cn("h-8 gap-1 px-1.5 sm:px-2 relative", hideNotesButtonOnWide && !isFullscreen && "xl:hidden")}
+              aria-expanded={notesOpen}
+              aria-label="Notes"
+              title="Notes et signets"
+            >
+              <StickyNote className="h-4 w-4" />
+              <span className="text-xs hidden sm:inline">Notes</span>
+              {!!notesCount && (
+                // Pastille posée sur l'icône : ne prend pas de place dans la barre (téléphone 360 px).
+                <span className="absolute -top-1 -right-1 sm:static min-w-[16px] h-[16px] rounded-full bg-primary text-primary-foreground text-[9px] leading-[16px] text-center px-1">
+                  {notesCount > 99 ? "99+" : notesCount}
+                </span>
+              )}
+            </Button>
+          )}
           <Button
             variant={isFullscreen ? "secondary" : "default"}
             size="sm"
             onClick={toggleFullscreen}
             className={cn(
-              "h-9 gap-1.5 px-3 font-semibold shadow-lg ring-2 ring-primary/40",
+              "h-9 gap-1.5 px-2.5 sm:px-3 font-semibold shadow-lg ring-2 ring-primary/40",
               !isFullscreen && "bg-primary text-primary-foreground hover:bg-primary/90",
             )}
             aria-label={isFullscreen ? "Quitter le plein écran" : "Lire en plein écran"}
@@ -1178,6 +1247,19 @@ export function ProtectedPdfViewer({ fileUrl, title, initialPage, onPageChange, 
       {showEnd && endPanel && (
         <div className="absolute inset-x-0 bottom-0 top-12 z-30 flex items-center justify-center bg-background/95 backdrop-blur-sm p-4 overflow-auto">
           {endPanel}
+        </div>
+      )}
+
+      {/* Notes : panneau dans le lecteur (reste visible en plein écran, contrairement à une fenêtre). */}
+      {renderNotes && notesOpen && (
+        <div
+          className="absolute inset-y-0 right-0 z-40 w-full sm:w-[360px] max-w-full flex flex-col bg-card shadow-2xl sm:border-l border-border"
+          style={{ WebkitUserSelect: "text", userSelect: "text" }}
+          onTouchStart={(e) => e.stopPropagation()}
+          role="dialog"
+          aria-label="Notes et signets"
+        >
+          {renderNotes({ page: currentPage, close: () => setNotesOpen(false) })}
         </div>
       )}
 
