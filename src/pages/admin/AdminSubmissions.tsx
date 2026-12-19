@@ -1,9 +1,9 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { BACK_TO_DASHBOARD_STATE } from "@/lib/admin-nav";
 import {
   Feather, LogOut, GraduationCap, ArrowLeft, Check, X, Eye,
-  FileText, Clock, CheckCircle, XCircle,
+  FileText, Clock, CheckCircle, XCircle, Loader2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -15,8 +15,9 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
 } from "@/components/ui/dialog";
 import { useAuth } from "@/hooks/useAuth";
-import { useAdminSubmissions, useUpdateSubmissionStatus, type Submission } from "@/hooks/useSubmissions";
-import { useCreatePublication } from "@/hooks/usePublications";
+import { useQueryClient } from "@tanstack/react-query";
+import { useAdminSubmissions, type Submission } from "@/hooks/useSubmissions";
+import { ApprovalError, approveSubmission, rejectSubmission } from "@/lib/submission-approval";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { format } from "date-fns";
@@ -33,8 +34,10 @@ const statusConfig: Record<string, { label: string; icon: typeof Clock; classNam
 export default function AdminSubmissions() {
   const { user, isAdmin, loading, signOut } = useAuth();
   const { data: submissions = [], isLoading } = useAdminSubmissions();
-  const updateStatus = useUpdateSubmissionStatus();
-  const createPublication = useCreatePublication();
+  const queryClient = useQueryClient();
+  // `busyRef` bloque immédiatement un deuxième appui, avant même que l'écran ne se redessine.
+  const busyRef = useRef(false);
+  const [busy, setBusy] = useState(false);
   const [selected, setSelected] = useState<Submission | null>(null);
   const [adminNote, setAdminNote] = useState("");
   const [action, setAction] = useState<"approve" | "reject" | null>(null);
@@ -73,96 +76,36 @@ export default function AdminSubmissions() {
     return data.signedUrl;
   };
 
-  const promoteFileToPublic = async (fileUrl: string): Promise<string> => {
-    // If it's already a public URL (legacy submissions), keep it.
-    if (!isStoragePath(fileUrl)) return fileUrl;
-
-    const sourcePath = fileUrl;
-    const fileName = sourcePath.split("/").pop() ?? `submission-${Date.now()}.pdf`;
-    const destPath = `approved/${Date.now()}-${fileName}`;
-
-    const { data: downloaded, error: downloadErr } = await supabase.storage
-      .from("submissions")
-      .download(sourcePath);
-    if (downloadErr || !downloaded) throw downloadErr ?? new Error("Download failed");
-
-    const { error: uploadErr } = await supabase.storage
-      .from("publications")
-      .upload(destPath, downloaded, {
-        contentType: downloaded.type || "application/pdf",
-        upsert: false,
-        // Nom unique (horodatage) : le navigateur peut garder le fichier 1 an.
-        cacheControl: "31536000",
-      });
-    if (uploadErr) throw uploadErr;
-
-    const { data: urlData } = supabase.storage.from("publications").getPublicUrl(destPath);
-    return urlData.publicUrl;
-  };
-
-  // Copie la couverture du dépôt (espace privé) dans la bibliothèque publique.
-  const promoteCoverToPublic = async (coverUrl: string | null | undefined): Promise<string | null> => {
-    if (!coverUrl) return null;
-    if (!isStoragePath(coverUrl)) return coverUrl; // anciens dépôts : adresse déjà publique
-
-    const { data: downloaded, error: downloadErr } = await supabase.storage
-      .from("submissions")
-      .download(coverUrl);
-    if (downloadErr || !downloaded) throw downloadErr ?? new Error("Cover download failed");
-
-    const ext = coverUrl.split(".").pop()?.toLowerCase() || "jpg";
-    const destPath = `covers/${Date.now()}.${ext}`;
-    const { error: uploadErr } = await supabase.storage
-      .from("publications")
-      .upload(destPath, downloaded, {
-        contentType: downloaded.type || undefined,
-        upsert: false,
-        cacheControl: "31536000",
-      });
-    if (uploadErr) throw uploadErr;
-
-    return supabase.storage.from("publications").getPublicUrl(destPath).data.publicUrl;
+  const closeDialog = () => {
+    if (busyRef.current) return; // traitement en cours : on garde la fenêtre ouverte
+    setSelected(null);
+    setAction(null);
+    setAdminNote("");
   };
 
   const handleAction = async () => {
-    if (!selected || !action) return;
-
+    if (!selected || !action || busyRef.current) return;
+    busyRef.current = true;
+    setBusy(true);
     try {
-      // Approbation : on copie d'abord le PDF et la couverture ; si la copie
-      // échoue, rien n'est modifié et l'administrateur peut réessayer.
-      let publicFileUrl = "";
-      let publicCoverUrl: string | null = null;
       if (action === "approve") {
-        publicFileUrl = await promoteFileToPublic(selected.file_url);
-        publicCoverUrl = await promoteCoverToPublic(selected.cover_url);
-      }
-
-      await updateStatus.mutateAsync({
-        id: selected.id,
-        status: action === "approve" ? "approved" : "rejected",
-        admin_note: adminNote || undefined,
-      });
-
-      if (action === "approve") {
-        await createPublication.mutateAsync({
-          cover_image_url: publicCoverUrl,
-          title: selected.title,
-          author: selected.student_name,
-          description: selected.description || `${selected.university} — ${selected.faculty} (${selected.academic_year})`,
-          category: selected.category as "memoire" | "tfc" | "article",
-          file_url: publicFileUrl,
-          is_published: true,
-        });
+        await approveSubmission(selected, adminNote);
         toast.success("Soumission approuvée et publiée !");
       } else {
+        await rejectSubmission(selected, adminNote);
         toast.success("Soumission refusée.");
       }
-
       setSelected(null);
-      setAdminNote("");
       setAction(null);
-    } catch {
-      toast.error("Erreur lors du traitement.");
+      setAdminNote("");
+    } catch (e) {
+      toast.error(e instanceof ApprovalError ? e.message : "Erreur lors du traitement. Vérifiez la connexion et réessayez.");
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+      for (const key of ["admin-submissions", "publications", "admin-publications"]) {
+        queryClient.invalidateQueries({ queryKey: [key] });
+      }
     }
   };
 
@@ -296,7 +239,7 @@ export default function AdminSubmissions() {
       </div>
 
       {/* Approve/Reject Dialog */}
-      <Dialog open={!!selected && !!action} onOpenChange={() => { setSelected(null); setAction(null); setAdminNote(""); }}>
+      <Dialog open={!!selected && !!action} onOpenChange={(o) => !o && closeDialog()}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>
@@ -328,16 +271,18 @@ export default function AdminSubmissions() {
             </div>
           )}
           <DialogFooter>
-            <Button variant="outline" onClick={() => { setSelected(null); setAction(null); }}>
+            <Button variant="outline" onClick={closeDialog} disabled={busy}>
               Annuler
             </Button>
             <Button
               onClick={handleAction}
-              disabled={updateStatus.isPending || createPublication.isPending}
+              disabled={busy}
+              aria-busy={busy}
               className={action === "reject" ? "bg-destructive hover:bg-destructive/90" : ""}
             >
-              {updateStatus.isPending
-                ? "Traitement..."
+              {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              {busy
+                ? action === "approve" ? "Publication en cours…" : "Traitement…"
                 : action === "approve"
                 ? "Approuver et publier"
                 : "Refuser"}

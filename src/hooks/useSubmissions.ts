@@ -77,28 +77,3 @@ export function useCreateSubmission() {
     },
   });
 }
-
-export function useUpdateSubmissionStatus() {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: async ({
-      id,
-      status,
-      admin_note,
-    }: {
-      id: string;
-      status: string;
-      admin_note?: string;
-    }) => {
-      const { error } = await supabase
-        .from("submissions")
-        .update({ status, admin_note } as Record<string, unknown>)
-        .eq("id", id);
-      if (error) throw error;
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["admin-submissions"] });
-    },
-  });
-}
