@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { useAnnotations, NOTE_MAX_LENGTH, type Annotation } from "@/hooks/useAnnotations";
 import { useAuth } from "@/hooks/useAuth";
+import { openSignupInvite } from "@/lib/signup-invite";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { buildWorkNotesText, notesFileName, type ExportedWork } from "@/lib/notes-export";
 import { canDownloadTextFile, copyText, downloadTextFile } from "@/lib/notes-share";
@@ -67,12 +68,9 @@ export function AnnotationsPanel({ publicationId, currentPage, onGoToPage, work,
         <div className="p-4 text-center space-y-3">
           <StickyNote className="h-8 w-8 mx-auto text-muted-foreground/50" />
           <p className="text-sm text-muted-foreground">{t("notes.loginPrompt")}</p>
-          <Link
-            to="/auth"
-            className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 transition-colors"
-          >
+          <Button type="button" onClick={() => openSignupInvite({ source: "note", publicationId, page: currentPage })}>
             {t("notes.login")}
-          </Link>
+          </Button>
         </div>
       </div>
     );

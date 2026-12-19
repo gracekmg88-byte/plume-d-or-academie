@@ -22,6 +22,8 @@ import { useTrackReading } from "@/hooks/useReadingHistory";
 import { useReadingTracker } from "@/hooks/useReadingTracker";
 import { supabase } from "@/integrations/supabase/client";
 import { FavoriteButton } from "@/components/publications/FavoriteButton";
+import { ReadingSignupInvite } from "@/components/auth/SignupInvite";
+import { rememberReturn } from "@/lib/signup-invite";
 import { ShareButtons } from "@/components/publications/ShareButtons";
 import { cn } from "@/lib/utils";
 import { CommentsList } from "@/components/publications/CommentsList";
@@ -878,7 +880,7 @@ export default function Publication() {
                 <p className="font-semibold text-foreground mb-1">{readingDenied.message}</p>
                 <div className="mt-4 flex flex-wrap justify-center gap-2">
                   {readingDenied.code === "login_required" ? (
-                    <Button asChild><Link to="/auth">Se connecter</Link></Button>
+                    <Button asChild><Link to="/auth" onClick={() => rememberReturn()}>Se connecter</Link></Button>
                   ) : (
                     <Button asChild><Link to="/abonnement/payer">Voir les formules Premium</Link></Button>
                   )}
@@ -889,6 +891,7 @@ export default function Publication() {
             {/* PDF Viewer + Annotations */}
             {pdfUrl && (
               <div className="mt-8" id="document-viewer" ref={measureViewer}>
+                <ReadingSignupInvite key={id} page={displayedPage} />
                 <h2 className="font-serif text-xl font-semibold text-foreground mb-4">{t("pub.document")}</h2>
                 <div className="grid grid-cols-1 xl:grid-cols-[1fr_320px] gap-4">
                   {/* min-w-0 : une page zoomée défile dans le lecteur au lieu d'élargir la colonne. */}

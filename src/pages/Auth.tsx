@@ -1,7 +1,8 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useNavigate, Link } from "react-router-dom";
-import { GoogleWebSignIn } from "@/components/auth/GoogleWebSignIn";
-import { completeGoogleRedirect, startGoogleRedirect } from "@/lib/google-gsi";
+import { GoogleSignInButton } from "@/components/auth/GoogleSignInButton";
+import { completeGoogleRedirect } from "@/lib/google-gsi";
+import { takeReturn } from "@/lib/signup-invite";
 import { Feather, Mail, Lock, User, AlertCircle, Eye, EyeOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,13 +13,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { z } from "zod";
 import { SEO } from "@/components/seo/SEO";
-import {
-  NATIVE_AUTH_ERROR_EVENT,
-  authLinkBaseUrl,
-  isNativeApp,
-  signInWithGoogleNative,
-  GoogleSignInCancelled,
-} from "@/lib/native-auth";
+import { authLinkBaseUrl, isNativeApp } from "@/lib/native-auth";
 
 const loginSchema = z.object({
   email: z.string().trim().email("Adresse email invalide"),
@@ -36,7 +31,10 @@ const signupSchema = z.object({
 });
 
 export default function Auth() {
-  const [activeTab, setActiveTab] = useState<"login" | "signup">("login");
+  // « ?mode=inscription » : arrivée depuis l'invitation à créer un compte.
+  const [activeTab, setActiveTab] = useState<"login" | "signup">(
+    () => new URLSearchParams(window.location.search).get("mode") === "inscription" ? "signup" : "login",
+  );
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -46,15 +44,16 @@ export default function Auth() {
   const [success, setSuccess] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
-  const [gisUnavailable, setGisUnavailable] = useState(false);
   const [resetLoading, setResetLoading] = useState(false);
   const { user } = useAuth();
   const navigate = useNavigate();
 
+  // Après la connexion : retour au livre quitté (s'il y en a un), sinon le profil. Une seule fois.
+  const leftRef = useRef(false);
   useEffect(() => {
-    if (user) {
-      navigate("/profil");
-    }
+    if (!user || leftRef.current) return;
+    leftRef.current = true;
+    navigate(takeReturn() ?? "/profil", { replace: true });
   }, [user, navigate]);
 
   // Site : retour de Google après le bouton de secours (jeton dans l'adresse, voir google-gsi.ts).
@@ -68,16 +67,6 @@ export default function Auth() {
       if (msg) setError(msg);
     });
     return () => { active = false; };
-  }, []);
-
-  // Appli Android : erreur éventuelle au retour de la connexion Google (voir native-auth.ts).
-  useEffect(() => {
-    const onNativeAuthError = () => {
-      setGoogleLoading(false);
-      setError("Erreur de connexion avec Google");
-    };
-    window.addEventListener(NATIVE_AUTH_ERROR_EVENT, onNativeAuthError);
-    return () => window.removeEventListener(NATIVE_AUTH_ERROR_EVENT, onNativeAuthError);
   }, []);
 
   const handleLogin = async (e: React.FormEvent) => {
@@ -94,7 +83,7 @@ export default function Auth() {
       });
 
       if (error) throw error;
-      navigate("/profil");
+      // La suite (retour au livre ou profil) est faite plus haut, dès que la session est connue.
     } catch (err: any) {
       if (err instanceof z.ZodError) {
         setError(err.errors[0].message);
@@ -156,42 +145,7 @@ export default function Auth() {
     }
   };
 
-  const handleGoogleSignIn = async () => {
-    setError("");
-    setGoogleLoading(true);
-    try {
-      // Appli Android : fenêtre Google native du téléphone (repli : onglet sécurisé) — native-auth.ts.
-      if (isNativeApp()) {
-        await signInWithGoogleNative();
-        return;
-      }
-      // Site web (bouton de secours) : Google renvoie directement sur notre site — la fenêtre Google
-      // affiche « kmgbibliotheque.com », plus jamais l'adresse technique de la base (supabase.co).
-      await startGoogleRedirect();
-      return;
-    } catch (e) {
-      // Fenêtre Google fermée volontairement : pas de message d'erreur.
-      if (!(e instanceof GoogleSignInCancelled)) setError("Erreur de connexion avec Google");
-    } finally {
-      setGoogleLoading(false);
-    }
-  };
-
-  // Site web : bouton Google « direct » (fenêtre au nom de kmgbibliotheque.com). Appli Android, ou
-  // si le script Google ne se charge pas : ancien bouton (redirection), qui reste toujours disponible.
-  const legacyGoogleButton = (
-    <Button type="button" variant="outline" className="w-full gap-2" disabled={googleLoading} onClick={handleGoogleSignIn}>
-                    <svg className="h-4 w-4" viewBox="0 0 24 24"><path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.1z" fill="#4285F4"/><path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/><path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05"/><path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/></svg>
-                    {googleLoading ? "Connexion..." : "Continuer avec Google"}
-                  </Button>
-  );
-  const googleButton = !isNativeApp() && !gisUnavailable ? (
-    <GoogleWebSignIn
-      onError={(m) => setError(m)}
-      onUnavailable={() => setGisUnavailable(true)}
-      onBusyChange={setGoogleLoading}
-    />
-  ) : legacyGoogleButton;
+  const googleButton = <GoogleSignInButton onError={setError} busy={googleLoading} />;
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-parchment p-4">

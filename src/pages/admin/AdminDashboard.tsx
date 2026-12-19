@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { useBillingConfig } from "@/hooks/useBillingConfig";
 import { AdminReadingStatsCard } from "@/components/admin/AdminReadingStatsCard";
 import { GlobalStatsCard } from "@/components/admin/GlobalStatsCard";
+import { SignupStatsCard } from "@/components/admin/SignupStatsCard";
 import { CertificationsCard } from "@/components/admin/CertificationsCard";
 import { FeaturedCarouselPreview } from "@/components/admin/FeaturedCarouselPreview";
 import { LibraryLayoutSettings } from "@/components/admin/LibraryLayoutSettings";
@@ -207,6 +208,9 @@ export default function AdminDashboard() {
         {/* Global Stats */}
         <div className="mb-8">
           <GlobalStatsCard />
+        </div>
+        <div className="mb-8">
+          <SignupStatsCard />
         </div>
 
         {/* Quick Links */}

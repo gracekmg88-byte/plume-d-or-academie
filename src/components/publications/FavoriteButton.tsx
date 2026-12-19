@@ -4,6 +4,8 @@ import { useAuth } from "@/hooks/useAuth";
 import { useFavoriteIds, useToggleFavorite } from "@/hooks/useFavorites";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { openSignupInvite } from "@/lib/signup-invite";
 
 interface FavoriteButtonProps {
   publicationId: string;
@@ -13,16 +15,20 @@ interface FavoriteButtonProps {
 
 export function FavoriteButton({ publicationId, className, size = "icon" }: FavoriteButtonProps) {
   const { user } = useAuth();
+  const { t } = useLanguage();
   const { favoriteIds } = useFavoriteIds();
   const toggleFavorite = useToggleFavorite();
-
-  if (!user) return null;
 
   const isFavorited = favoriteIds.includes(publicationId);
 
   const handleClick = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
+    // Visiteur : le bouton reste visible et explique à quoi sert un compte.
+    if (!user) {
+      openSignupInvite({ source: "favorite", publicationId });
+      return;
+    }
     toggleFavorite.mutate(
       { publicationId, isFavorited },
       {
@@ -45,6 +51,8 @@ export function FavoriteButton({ publicationId, className, size = "icon" }: Favo
         className
       )}
       onClick={handleClick}
+      aria-label={t(isFavorited ? "favorite.remove" : "favorite.add")}
+      aria-pressed={isFavorited}
       disabled={toggleFavorite.isPending}
     >
       <Heart

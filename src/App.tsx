@@ -1,5 +1,6 @@
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
+import { SignupInviteHost } from "@/components/auth/SignupInvite";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, useLocation, useNavigationType } from "react-router-dom";
@@ -526,6 +527,7 @@ const App = () => (
                 <NavigationWarmup />
                 <AnimatedRoutes />
                 <WelcomeDialogs />
+                <SignupInviteHost />
               </BrowserRouter>
             </TooltipProvider>
           </LanguageProvider>

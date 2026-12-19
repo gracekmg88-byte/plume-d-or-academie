@@ -1821,6 +1821,12 @@ export type Database = {
         }
         Relationships: []
       }
+      signup_invite_events: {
+        Row: { created_at: string; event: string; id: number; platform: string; source: string }
+        Insert: { created_at?: string; event: string; id?: never; platform: string; source: string }
+        Update: { created_at?: string; event?: string; id?: never; platform?: string; source?: string }
+        Relationships: []
+      }
       student_submission_reviews: {
         Row: {
           ai: Json | null
@@ -2135,6 +2141,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      admin_signup_stats: { Args: { _days?: number }; Returns: Json }
       download_link_info: {
         Args: { _token: string }
         Returns: {
