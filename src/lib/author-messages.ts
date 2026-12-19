@@ -69,6 +69,17 @@ export function robotRemarksMessage(w: Omit<Work, "name"> & { checks: ReviewChec
   ].join("\n");
 }
 
+/** Numéro d'un auteur de RDC écrit sans 0 ni indicatif (« 825932544 ») ou sans « + » (« 243825932544 ») : complété. */
+export function authorPhone(phone: string | null | undefined, country: string | null | undefined): string | null {
+  const raw = (phone ?? "").trim();
+  const digits = raw.replace(/\D/g, "");
+  const c = (country ?? "").toLowerCase();
+  const rdc = !/brazza/.test(c) && /congo|r\.?\s*d\.?\s*c/.test(c);
+  if (!raw.startsWith("+") && /^243[89]\d{8}$/.test(digits)) return `+${digits}`;
+  if (rdc && !raw.startsWith("+") && /^[89]\d{8}$/.test(digits)) return `+243${digits}`;
+  return raw || null;
+}
+
 /** Lien qui ouvre WhatsApp avec le message déjà écrit ; null si le numéro est inutilisable. */
 export function whatsappLink(phone: string | null | undefined, message: string): string | null {
   const n = normalizePhone(phone);

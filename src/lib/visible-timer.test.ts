@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import { authorPhone, whatsappLink } from "./author-messages";
 import { createVisibleTimer } from "./visible-timer";
 import { buildPaymentEmail } from "../../supabase/functions/_shared/author-receipt";
 
@@ -17,4 +18,12 @@ it("e-mail des frais : montant, message recopié et HTML échappé", () => {
   expect(m.html).toContain("25,50 USD");
   expect(m.html).not.toContain("<script>");
   expect(m.text).toContain("https://x.test/espace-auteur");
+});
+
+it("numéro WhatsApp : complété pour la RDC seulement", () => {
+  expect(whatsappLink(authorPhone("825932544", "Rdcongo"), "a")).toBe("https://wa.me/243825932544?text=a");
+  expect(authorPhone("243 825 932 544", null)).toBe("+243825932544");
+  expect(authorPhone("0825932544", "RDC")).toBe("0825932544");
+  expect(whatsappLink(authorPhone("925932544", "Angola"), "a")).toBeNull();
+  expect(whatsappLink(authorPhone("925932544", "Congo-Brazzaville"), "a")).toBeNull();
 });

@@ -48,6 +48,7 @@ import {
   type AdminAuthorRow, type AdminSubmissionRow, type AuthorContract, type SubmissionStatus,
 } from "@/hooks/useAuthorSpace";
 import { StatusBadge, SubmissionHistory } from "@/components/author/AuthorSubmissionList";
+import { authorPhone } from "@/lib/author-messages";
 import { cn } from "@/lib/utils";
 import { downloadStatementPdf } from "@/lib/statement-pdf";
 
@@ -294,12 +295,12 @@ function SubmissionReviewDialog({ sub, onClose }: { sub: AdminSubmissionRow; onC
             />
           )}
           {!own && robotReview && (
-            <RobotRemarksPanel key={`${robotReview.id}-${status}`} sub={sub} review={robotReview} phone={author?.phone} />
+            <RobotRemarksPanel key={`${robotReview.id}-${status}`} sub={sub} review={robotReview} phone={authorPhone(author?.phone, author?.country)} />
           )}
         </div>
 
         {!own && (
-          <PublicationFeePanel sub={sub} fee={fee} phone={author?.phone} realPages={robotReview?.real_page_count}
+          <PublicationFeePanel sub={sub} fee={fee} phone={authorPhone(author?.phone, author?.country)} realPages={robotReview?.real_page_count}
             onSettled={() => { if (status === "approved") setConfirmPublish("publish"); }} />
         )}
 
