@@ -84,6 +84,40 @@ export const DECISION_KINDS: DecisionKind[] = [
   "profile_approved", "profile_rejected", "profile_suspended",
 ];
 
+export interface PaymentInput {
+  title: string;
+  reference: string;
+  /** Montant en USD, déjà fixé par l'administration. */
+  amount: number;
+  /** Message écrit par l'administration (salutation, coordonnées de paiement), recopié tel quel. */
+  message: string;
+  siteUrl: string;
+}
+
+/** E-mail « frais de publication » : l'ouvrage est approuvé, il reste à payer avant la mise en ligne. */
+export function buildPaymentEmail(i: PaymentInput): { subject: string; html: string; text: string } {
+  const title = oneLine(i.title);
+  const link = `${i.siteUrl.replace(/\/+$/, "")}/espace-auteur`;
+  const amount = `${Number.isInteger(i.amount) ? i.amount : i.amount.toFixed(2).replace(".", ",")} USD`;
+  const subject = `Ouvrage approuvé, frais de publication à régler : « ${title} » (${oneLine(i.reference)})`;
+  const html = `<!doctype html><html lang="fr"><body style="margin:0;background:#f6f3ea;font-family:Georgia,'Times New Roman',serif;color:#1f2937">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:32px 16px">
+  <table role="presentation" width="560" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border:1px solid #e5dcc3;border-radius:12px">
+  <tr><td style="background:#0f172a;border-radius:12px 12px 0 0;padding:20px 28px;color:#e8c46a;font-size:20px;letter-spacing:1px">KMG BIBLIOTHÈQUE</td></tr>
+  <tr><td style="padding:28px">
+    <h1 style="font-size:20px;margin:0 0 12px;color:#0f172a">Ouvrage approuvé : frais de publication</h1>
+    <table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 16px;background:#fdf8f3;border-left:4px solid #b8913f;width:100%"><tr><td style="padding:12px 16px;font-family:Arial,sans-serif;font-size:14px;line-height:1.6">
+      <strong>Titre :</strong> ${escHtml(title)}<br>
+      <strong>Numéro de référence :</strong> ${escHtml(i.reference)}<br>
+      <strong>Montant à payer :</strong> ${escHtml(amount)}
+    </td></tr></table>
+    <div style="margin:0 0 20px;font-family:Arial,sans-serif;font-size:14px;line-height:1.6;white-space:pre-wrap">${escHtml(i.message.trim())}</div>
+    <p style="margin:0 0 24px"><a href="${escHtml(link)}" style="display:inline-block;background:#b8913f;color:#ffffff;text-decoration:none;padding:12px 22px;border-radius:8px;font-family:Arial,sans-serif;font-weight:bold">Ouvrir mon Espace Auteur</a></p>
+    <p style="margin:0;font-size:13px;color:#6b7280;line-height:1.5">Cet e-mail est envoyé automatiquement, merci de ne pas y répondre.</p>
+  </td></tr></table></td></tr></table></body></html>`;
+  return { subject, html, text: `${i.message.trim()}\n\nMon Espace Auteur : ${link}` };
+}
+
 export interface DecisionInput {
   kind: DecisionKind;
   name: string | null;

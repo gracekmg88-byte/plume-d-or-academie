@@ -2,6 +2,7 @@
 // E-mails automatiques aux auteurs (Espace Auteur) :
 //  • « bonne réception » quand un ouvrage est soumis (kind absent ou "submitted") ;
 //  • chaque décision sur un ouvrage : under_review, changes_requested, approved, published, rejected ;
+//  • demande de paiement des frais de publication : payment_request ;
 //  • chaque décision sur le compte auteur : profile_approved, profile_rejected, profile_suspended.
 //
 // Appelée par les déclencheurs de la base (clé de service) : author_submission_receipt et
@@ -13,7 +14,7 @@
 // la réservation est retirée. Si l'état a changé entre-temps (ex. vérification commencée puis
 // approuvée aussitôt), l'e-mail devenu périmé n'est pas envoyé.
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { buildDecisionEmail, buildReceiptEmail, DECISION_KINDS } from "../_shared/author-receipt.ts";
+import { buildDecisionEmail, buildPaymentEmail, buildReceiptEmail, DECISION_KINDS } from "../_shared/author-receipt.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -97,7 +98,7 @@ Deno.serve(async (req) => {
   const dryRun = body?.dry_run === true;
   const previewTo = typeof body?.preview_to === "string" ? body.preview_to.trim().toLowerCase() : "";
   if (previewTo && !PREVIEW_ALLOWED.includes(previewTo)) return json({ error: "Adresse d'aperçu non autorisée" }, 400);
-  if (kind !== "submitted" && !DECISION_KINDS.includes(kind)) return json({ error: "kind inconnu" }, 400);
+  if (kind !== "submitted" && kind !== "payment_request" && !DECISION_KINDS.includes(kind)) return json({ error: "kind inconnu" }, 400);
 
   const admin = createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: false } });
   const deliver = async (to: string | null, mail, table: string, match: Record<string, unknown>) => {
@@ -134,6 +135,26 @@ Deno.serve(async (req) => {
     .maybeSingle();
   if (subErr) return json({ error: subErr.message }, 500);
   if (!sub) return json({ error: "Ouvrage introuvable" }, 404);
+
+  // ── Frais de publication ─────────────────────────────────────────────────────────────
+  if (kind === "payment_request") {
+    const { data: fee, error: feeErr } = await admin.from("author_publication_fees")
+      .select("status, amount, message, requested_at").eq("submission_id", id).maybeSingle();
+    if (feeErr) return json({ error: feeErr.message }, 500);
+    if (!fee?.message || fee.status !== "requested") return json({ skipped: "aucun paiement en attente" });
+    const mail = buildPaymentEmail({
+      title: sub.title, reference: sub.reference, amount: Number(fee.amount), message: fee.message, siteUrl: SITE_URL,
+    });
+    const key = String(body?.key ?? `fee:${id}:${fee.requested_at}`);
+    const res = await deliver(await emailOf(admin, sub.user_id), mail, "author_email_log", { key });
+    // L'administration voit à l'écran que l'e-mail est bien parti.
+    if ((await res.clone().json()).sent) {
+      await admin.from("author_publication_fees").update({ email_sent_at: new Date().toISOString() })
+        .eq("submission_id", id).eq("requested_at", fee.requested_at);
+    }
+    return res;
+  }
+
   if (sub.status !== kind && !previewTo && !dryRun) return json({ skipped: "état changé : " + sub.status });
   const { data: prof } = await admin.from("author_profiles").select("pen_name").eq("id", sub.author_profile_id).maybeSingle();
   const to = await emailOf(admin, sub.user_id);

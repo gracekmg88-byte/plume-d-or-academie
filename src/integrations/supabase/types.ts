@@ -369,6 +369,26 @@ export type Database = {
           },
         ]
       }
+      author_publication_fees: {
+        Row: {
+          amount: number
+          currency: string
+          email_sent_at: string | null
+          message: string | null
+          note: string | null
+          payment_method: string | null
+          payment_reference: string | null
+          requested_at: string | null
+          requested_by: string | null
+          settled_at: string | null
+          settled_by: string | null
+          status: string
+          submission_id: string
+        }
+        Insert: { amount: number; status: string; submission_id: string }
+        Update: { status?: string }
+        Relationships: []
+      }
       author_profiles: {
         Row: {
           admin_note: string | null
@@ -2141,6 +2161,12 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      admin_reading_stats: { Args: { _days?: number | null; _authors_only?: boolean }; Returns: Json }
+      admin_request_publication_fee: { Args: { _submission_id: string; _amount: number; _message: string }; Returns: undefined }
+      admin_settle_publication_fee: {
+        Args: { _submission_id: string; _status: string; _method?: string; _reference?: string; _note?: string }
+        Returns: undefined
+      }
       admin_signup_stats: { Args: { _days?: number }; Returns: Json }
       download_link_info: {
         Args: { _token: string }

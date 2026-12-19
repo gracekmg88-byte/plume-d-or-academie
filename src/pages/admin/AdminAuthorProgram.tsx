@@ -29,11 +29,15 @@ import { toast } from "sonner";
 import { useAuth } from "@/hooks/useAuth";
 import { SubmissionPdfDialog } from "@/components/publications/SubmissionPdfDialog";
 import { SubmissionReviewReport } from "@/components/author/SubmissionReviewReport";
+import { PublicationFeePanel } from "@/components/admin/PublicationFeePanel";
+import { RobotRemarksPanel } from "@/components/admin/RobotRemarksPanel";
+import { ReadingStats } from "@/components/admin/ReadingStats";
 import { AuthorProfileReviewReport } from "@/components/author/AuthorProfileReviewReport";
 import { useLatestAuthorProfileReview, useRunAuthorProfileReview } from "@/hooks/useAuthorProfileReview";
 import { useLatestSubmissionReview, useRunSubmissionReview } from "@/hooks/useSubmissionReview";
 import {
   AUTHOR_STATUS, authorErrorMessage, signedSubmissionUrl, SUBMISSION_STATUS,
+  usePublicationFee,
   useAdminActivateContract, useAdminAuthors, useAdminAuthorSettings, useAdminAuthorSubmissions, useAdminContracts,
   useAdminPublishSubmission, useAdminReviewSubmission, useAdminSaveAuthorSetting, useAdminSaveContractDraft,
   useAdminPools, useAdminStatements, useAdminRoyaltyAction, useAdminSubscriptionStats, formatUSD, periodLabel,
@@ -174,6 +178,11 @@ function SubmissionReviewDialog({ sub, onClose }: { sub: AdminSubmissionRow; onC
   const [confirmPublish, setConfirmPublish] = useState<"publish" | "unpublish" | null>(null);
   const status = sub.status as SubmissionStatus;
   const own = !!user && sub.user_id === user.id;
+  const { data: authors = [], isLoading: authorsLoading } = useAdminAuthors();
+  const author = authors.find((a) => a.id === sub.author_profile_id);
+  const { data: fee } = usePublicationFee(sub.id);
+  const feeSettled = fee?.status === "paid" || fee?.status === "waived" || !!sub.published_at;
+  const missing = authorsLoading ? "…" : "Non renseigné";
 
   useEffect(() => {
     let alive = true;
@@ -245,6 +254,12 @@ function SubmissionReviewDialog({ sub, onClose }: { sub: AdminSubmissionRow; onC
           <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 text-sm">
             {sub.subtitle && <><dt className="text-muted-foreground">Sous-titre</dt><dd>{sub.subtitle}</dd></>}
             <dt className="text-muted-foreground">Auteur</dt><dd>{sub.author_name}</dd>
+            <dt className="text-muted-foreground">Téléphone</dt>
+            <dd>{author?.phone ? <a href={`tel:${author.phone.replace(/[^\d+]/g, "")}`} className="underline">{author.phone}</a> : missing}</dd>
+            <dt className="text-muted-foreground">E-mail</dt>
+            <dd className="break-all">{author?.email ? <a href={`mailto:${author.email}`} className="underline">{author.email}</a> : missing}</dd>
+            <dt className="text-muted-foreground">Lieu</dt>
+            <dd>{[author?.city, author?.country].filter(Boolean).join(", ") || missing}</dd>
             <dt className="text-muted-foreground">Type</dt><dd className="capitalize">{sub.category}</dd>
             <dt className="text-muted-foreground">Catégorie</dt><dd>{sub.genre ?? "—"}</dd>
             <dt className="text-muted-foreground">Langue</dt><dd>{LANG[sub.language] ?? sub.language}</dd>
@@ -278,7 +293,15 @@ function SubmissionReviewDialog({ sub, onClose }: { sub: AdminSubmissionRow; onC
               }}
             />
           )}
+          {!own && robotReview && (
+            <RobotRemarksPanel key={`${robotReview.id}-${status}`} sub={sub} review={robotReview} phone={author?.phone} />
+          )}
         </div>
+
+        {!own && (
+          <PublicationFeePanel sub={sub} fee={fee} phone={author?.phone} realPages={robotReview?.real_page_count}
+            onSettled={() => { if (status === "approved") setConfirmPublish("publish"); }} />
+        )}
 
         <div><h4 className="text-sm font-semibold mb-2">Historique</h4><SubmissionHistory submissionId={sub.id} /></div>
 
@@ -302,7 +325,8 @@ function SubmissionReviewDialog({ sub, onClose }: { sub: AdminSubmissionRow; onC
               </Button>
             ))}
             {status === "approved" && (
-              <Button onClick={() => setConfirmPublish("publish")} className="gap-1.5" disabled={publish.isPending}>
+              <Button onClick={() => setConfirmPublish("publish")} className="gap-1.5" disabled={publish.isPending || !feeSettled}
+                title={feeSettled ? undefined : "Les frais de publication ne sont pas encore payés"}>
                 <Rocket className="h-4 w-4" />Publier dans le catalogue
               </Button>
             )}
@@ -488,7 +512,10 @@ function ReadingsTab() {
       </div>
 
       <div>
-        <h3 className="font-serif text-lg font-semibold mb-2">Ouvrages du programme auteurs</h3>
+        <h3 className="font-serif text-lg font-semibold mb-1">Pages rémunérées</h3>
+        <p className="text-xs text-muted-foreground mb-2">
+          Seules comptent les pages lues par des abonnés Premium. Toutes les lectures sont dans « Lecture des ouvrages d'auteurs », plus bas.
+        </p>
         {isLoading ? <Loader2 className="h-5 w-5 animate-spin text-primary" /> : rows.length === 0 ? (
           <p className="text-sm text-muted-foreground">Aucun ouvrage du programme auteurs n'est encore publié.</p>
         ) : (
@@ -544,6 +571,8 @@ function ReadingsTab() {
           </div>
         )}
       </div>
+
+      <ReadingStats authorsOnly title="Lecture des ouvrages d'auteurs" />
 
       <AlertDialog open={!!target} onOpenChange={(o) => !o && setTarget(null)}>
         <AlertDialogContent>

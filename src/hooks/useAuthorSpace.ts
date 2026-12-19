@@ -300,12 +300,65 @@ export function useAdminReviewSubmission() {
       if (error) throw error;
       if (!data?.length) throw new Error("Ouvrage introuvable ou déjà traité.");
     },
-    onSuccess: () => {
+    onSuccess: (_d, v) => {
+      qc.invalidateQueries({ queryKey: ["author-submission-events", v.id] });
       qc.invalidateQueries({ queryKey: ["admin-author-submissions"] });
       qc.invalidateQueries({ queryKey: ["admin-author-overview"] });
     },
   });
 }
+
+/* ------------------------------------------------------------------ frais de publication */
+
+export type PublicationFee = Tables["author_publication_fees"]["Row"];
+export const FEE_METHODS: Record<string, string> = {
+  mobile_money: "Mobile Money", bank_transfer: "Virement bancaire", cash: "Espèces", other: "Autre",
+};
+
+/** Frais d'un ouvrage (null tant que rien n'a été demandé). L'auteur voit les siens, l'admin tous. */
+export function usePublicationFee(submissionId: string, enabled = true) {
+  return useQuery({
+    queryKey: ["publication-fee", submissionId],
+    enabled,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("author_publication_fees").select("*").eq("submission_id", submissionId).maybeSingle();
+      if (error) throw error;
+      return data as PublicationFee | null;
+    },
+    // Juste après une demande : on attend la confirmation de l'envoi de l'e-mail.
+    refetchInterval: (q) => {
+      const f = q.state.data;
+      return f?.status === "requested" && !f.email_sent_at && Date.now() - new Date(f.requested_at!).getTime() < 60_000 ? 4000 : false;
+    },
+  });
+}
+
+function useFeeMutation<T extends { submissionId: string }>(fn: (v: T) => Promise<void>) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: (_d, v) => Promise.all([
+      qc.invalidateQueries({ queryKey: ["publication-fee", v.submissionId] }),
+      qc.invalidateQueries({ queryKey: ["admin-author-submissions"] }),
+      qc.invalidateQueries({ queryKey: ["author-submission-events", v.submissionId] }),
+    ]),
+  });
+}
+
+/** Approuve l'ouvrage si besoin et envoie la demande de paiement à l'auteur (e-mail + notification). */
+export const useAdminRequestFee = () =>
+  useFeeMutation(async (v: { submissionId: string; amount: number; message: string }) => {
+    const { error } = await supabase.rpc("admin_request_publication_fee", { _submission_id: v.submissionId, _amount: v.amount, _message: v.message });
+    if (error) throw error;
+  });
+
+export const useAdminSettleFee = () =>
+  useFeeMutation(async (v: { submissionId: string; status: "paid" | "waived"; method?: string; reference?: string; note?: string }) => {
+    const { error } = await supabase.rpc("admin_settle_publication_fee", {
+      _submission_id: v.submissionId, _status: v.status, _method: v.method, _reference: v.reference, _note: v.note,
+    });
+    if (error) throw error;
+  });
 
 export function useAdminPublishSubmission() {
   const qc = useQueryClient();

@@ -104,6 +104,12 @@ Deno.serve(async (req) => {
 
     // ---------------------------------------------------------------- publier
     if (sub.status !== "approved") return json({ error: "L'ouvrage doit d'abord être approuvé." }, 409);
+    // Vérifié aussi par la base ; ici, avant toute copie de fichier.
+    if (!sub.published_at) {
+      const { data: fee, error: feeErr } = await admin.from("author_publication_fees").select("status").eq("submission_id", sub.id).maybeSingle();
+      if (feeErr) throw feeErr;
+      if (!["paid", "waived"].includes(fee?.status)) return json({ error: "Les frais de publication ne sont pas encore payés." }, 409);
+    }
     if (!sub.pdf_path || !sub.cover_path) return json({ error: "Fichiers de l'ouvrage manquants." }, 409);
 
     const stamp = Date.now();

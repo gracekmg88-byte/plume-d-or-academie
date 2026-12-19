@@ -11,7 +11,7 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { useBillingConfig } from "@/hooks/useBillingConfig";
-import { AdminReadingStatsCard } from "@/components/admin/AdminReadingStatsCard";
+import { ReadingStats } from "@/components/admin/ReadingStats";
 import { GlobalStatsCard } from "@/components/admin/GlobalStatsCard";
 import { SignupStatsCard } from "@/components/admin/SignupStatsCard";
 import { CertificationsCard } from "@/components/admin/CertificationsCard";
@@ -389,8 +389,8 @@ export default function AdminDashboard() {
         </div>
 
         {/* Reading Statistics + Certifications */}
-        <div className="grid lg:grid-cols-2 gap-6 mb-8">
-          <AdminReadingStatsCard />
+        <div className="space-y-6 mb-8">
+          <ReadingStats title="Statistiques de lecture" />
           <CertificationsCard />
         </div>
 

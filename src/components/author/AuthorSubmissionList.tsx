@@ -10,7 +10,10 @@ import {
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { toast } from "sonner";
+import { Capacitor } from "@capacitor/core";
+import { feeText } from "@/lib/author-messages";
 import {
+  usePublicationFee,
   authorErrorMessage, EDITABLE_STATUSES, SUBMISSION_STATUS, useDeleteDraft, useSubmissionEvents,
   type AuthorSubmission, type SubmissionStatus,
 } from "@/hooks/useAuthorSpace";
@@ -48,6 +51,8 @@ function SubmissionItem({ sub, onEdit }: { sub: AuthorSubmission; onEdit: (s: Au
   const del = useDeleteDraft();
   const status = sub.status as SubmissionStatus;
   const editable = EDITABLE_STATUSES.includes(status);
+  const { data: fee } = usePublicationFee(sub.id, status === "approved");
+  const toPay = status === "approved" && fee?.status === "requested" ? fee : null;
 
   return (
     <div className="rounded-xl border bg-card p-4 sm:p-5 space-y-3">
@@ -63,7 +68,17 @@ function SubmissionItem({ sub, onEdit }: { sub: AuthorSubmission; onEdit: (s: Au
         </div>
         <StatusBadge status={status} />
       </div>
-      <p className="text-sm text-muted-foreground">{SUBMISSION_STATUS[status]?.hint}</p>
+      <p className="text-sm text-muted-foreground">{toPay ? "Approuvé : il sera mis en ligne après le paiement des frais de publication." : SUBMISSION_STATUS[status]?.hint}</p>
+
+      {toPay && (
+        <div className="rounded-lg border border-primary/30 bg-primary/5 p-3 text-sm">
+          <p className="font-semibold mb-1">Frais de publication : {feeText(Number(toPay.amount))} USD</p>
+          {/* Dans l'appli, pas de coordonnées de paiement extérieur (règles des magasins d'applications). */}
+          {Capacitor.isNativePlatform()
+            ? <p>Les instructions sont dans l'e-mail que nous vous avons envoyé.</p>
+            : <p className="whitespace-pre-line break-words">{toPay.message}</p>}
+        </div>
+      )}
 
       {status === "changes_requested" && sub.admin_note && (
         <div className="rounded-lg border border-orange-500/30 bg-orange-500/5 p-3 text-sm">

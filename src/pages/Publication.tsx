@@ -18,6 +18,7 @@ import { useDownloadSetting } from "@/hooks/useDownloadSetting";
 import { useOnlineStatus } from "@/hooks/useOffline";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { savePublicationOffline, getOfflinePublication, isPublicationCached, removeOfflinePublication, type OfflinePublication } from "@/lib/offline-storage";
+import { createVisibleTimer } from "@/lib/visible-timer";
 import { useTrackReading } from "@/hooks/useReadingHistory";
 import { useReadingTracker } from "@/hooks/useReadingTracker";
 import { supabase } from "@/integrations/supabase/client";
@@ -200,7 +201,6 @@ export default function Publication() {
   const [displayedPage, setDisplayedPage] = useState(0);
   const { startReading, updateDuration, savePageProgress } = useTrackReading();
   const readingRecordId = useRef<string | null>(null);
-  const readingStart = useRef<number>(Date.now());
   const currentPageRef = useRef<number>(resumePage);
   const saveTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const incrementedViewForIdRef = useRef<string | null>(null);
@@ -402,40 +402,41 @@ export default function Publication() {
   // Track reading time
   useEffect(() => {
     if (!id || !user || !isOnline) return;
-    readingStart.current = Date.now();
-    startReading.mutateAsync(id).then((recordId) => {
-      if (recordId) readingRecordId.current = recordId;
-    });
-
-    const handleBeforeUnload = () => {
-      if (readingRecordId.current) {
-        const seconds = Math.floor((Date.now() - readingStart.current) / 1000);
-        // Use sendBeacon for reliable save on page close
-        const url = `${import.meta.env.VITE_SUPABASE_URL}/rest/v1/reading_history?id=eq.${readingRecordId.current}`;
-        const body = JSON.stringify({
-          reading_duration_seconds: seconds,
-          last_page_read: currentPageRef.current,
-        });
-        navigator.sendBeacon?.(url, new Blob([body], { type: "application/json" }));
-      }
+    // Temps passé page visible seulement, enregistré toutes les 30 s et dès que la page est cachée :
+    // à la fermeture d'un onglet, le navigateur n'attend pas un dernier envoi.
+    let recordId: string | null = null;
+    let closed = false;
+    let savedSeconds = 0;
+    const timer = createVisibleTimer(document.visibilityState === "visible");
+    const save = () => {
+      const seconds = timer.seconds();
+      if (!recordId || seconds <= 2 || seconds === savedSeconds) return;
+      savedSeconds = seconds;
+      updateDuration.mutate({ recordId, seconds, lastPage: currentPageRef.current });
     };
+    startReading.mutateAsync(id).then((newId) => {
+      if (!newId) return;
+      recordId = newId;
+      if (closed) save();
+      else readingRecordId.current = newId;
+    }).catch(() => undefined);
 
-    window.addEventListener("beforeunload", handleBeforeUnload);
+    const onVisibility = () => {
+      const visible = document.visibilityState === "visible";
+      timer.setVisible(visible);
+      if (!visible) save();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    const interval = window.setInterval(() => { if (document.visibilityState === "visible") save(); }, 30_000);
 
     return () => {
-      window.removeEventListener("beforeunload", handleBeforeUnload);
+      closed = true;
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.clearInterval(interval);
       if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current);
-      if (readingRecordId.current) {
-        const seconds = Math.floor((Date.now() - readingStart.current) / 1000);
-        if (seconds > 2) {
-          updateDuration.mutate({
-            recordId: readingRecordId.current,
-            seconds,
-            lastPage: currentPageRef.current,
-          });
-        }
-        readingRecordId.current = null;
-      }
+      timer.setVisible(false);
+      save();
+      readingRecordId.current = null;
     };
   }, [id, user, isOnline]);
 
