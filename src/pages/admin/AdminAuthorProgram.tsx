@@ -9,6 +9,7 @@ import {
   Activity, ArrowLeft, BookOpen, Calculator, Coins, Download, Lock, Wallet, Banknote, Check, ExternalLink, Eye, Feather, FileText, Loader2, PenLine, Rocket, ScrollText,
   Settings2, ShieldAlert, Undo2, Users, X,
 } from "lucide-react";
+import { notifyGoogle } from "@/lib/gsc";
 import { BACK_TO_DASHBOARD_STATE } from "@/lib/admin-nav";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -195,6 +196,7 @@ function SubmissionReviewDialog({ sub, onClose }: { sub: AdminSubmissionRow; onC
     try {
       await publish.mutateAsync({ id: sub.id, action: confirmPublish });
       toast.success(confirmPublish === "publish" ? "Ouvrage publié dans le catalogue" : "Ouvrage retiré du catalogue");
+      notifyGoogle();
     } catch (e) { toast.error(authorErrorMessage(e)); }
     setConfirmPublish(null);
   };

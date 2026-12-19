@@ -77,8 +77,9 @@
     --primary: 38 65% 55%;
     --primary-foreground: 220 40% 10%;
 
-    --secondary: 40 25% 90%;
-    --secondary-foreground: 220 40% 10%;
+    /* Bandeaux, pied de page et en-têtes admin : bleu nuit aussi en mode sombre (avant : beige délavé). */
+    --secondary: 220 38% 15%;
+    --secondary-foreground: 40 25% 95%;
 
     --muted: 220 30% 18%;
     --muted-foreground: 40 20% 65%;

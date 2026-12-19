@@ -17,6 +17,7 @@ import {
 import { useAuth } from "@/hooks/useAuth";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAdminSubmissions, type Submission } from "@/hooks/useSubmissions";
+import { notifyGoogle } from "@/lib/gsc";
 import { ApprovalError, approveSubmission, rejectSubmission } from "@/lib/submission-approval";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -125,6 +126,7 @@ export default function AdminSubmissions() {
       if (action === "approve") {
         await approveSubmission(selected, adminNote);
         toast.success("Soumission approuvée et publiée !");
+        notifyGoogle();
       } else {
         await rejectSubmission(selected, adminNote);
         toast.success("Soumission refusée.");

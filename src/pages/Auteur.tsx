@@ -13,8 +13,8 @@ import { useAuthorProfile } from "@/hooks/useAuthorProfiles";
 
 export default function Auteur() {
   const { slug } = useParams<{ slug: string }>();
-  const { data, isLoading } = useAuthorPublications(slug);
-  const { data: profile, isLoading: profileLoading } = useAuthorProfile(slug);
+  const { data, isLoading, isSuccess, isError, refetch } = useAuthorPublications(slug);
+  const { data: profile, isSuccess: profileLoaded } = useAuthorProfile(slug);
 
   const authorName = useMemo(() => {
     if (data && data.length > 0) return data[0].author;
@@ -42,7 +42,8 @@ export default function Auteur() {
         // « noindex » décidé seulement quand les publications ET la fiche (biographie) sont chargées :
         // sinon, pendant le chargement de la biographie, un auteur à une publication semblait « vide »
         // et Google, qui exécute la page, voyait un noindex qui n'aurait pas dû être là.
-        noindex={!isLoading && !profileLoading && (!seoPage || !!seoPage.noindex)}
+        // Même règle si le chargement échoue : une panne passagère ne veut pas dire « auteur vide ».
+        noindex={isSuccess && profileLoaded && (!seoPage || !!seoPage.noindex)}
       />
       <div className="container py-8 md:py-12">
         <Breadcrumb
@@ -130,8 +131,11 @@ export default function Auteur() {
         ) : (
           <div className="text-center py-16">
             <p className="text-muted-foreground mb-6">
-              Aucune publication trouvée pour cet auteur.
+              {isError
+                ? "Les publications n'ont pas pu être chargées. Vérifiez votre connexion, puis réessayez."
+                : "Aucune publication trouvée pour cet auteur."}
             </p>
+            {isError && <Button className="mr-2" onClick={() => void refetch()}>Réessayer</Button>}
             <Button asChild variant="outline">
               <Link to="/bibliotheque">Parcourir la bibliothèque</Link>
             </Button>

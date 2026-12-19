@@ -75,6 +75,35 @@ async function addSite() {
   return { ok: res.ok, status: res.status };
 }
 
+// État réel d'indexation, page par page (l'API « sitemaps » de Google renvoie toujours indexed = 0).
+type IndexState = "indexed" | "waiting" | "unknown" | "excluded" | "error";
+async function inspectUrls(input: unknown) {
+  const urls = (Array.isArray(input) ? input : [])
+    .filter((u): u is string => typeof u === "string" && u.startsWith(SITE_URL))
+    .slice(0, 10);
+  const headers = await gscHeaders();
+  const results = await Promise.all(urls.map(async (url): Promise<{ url: string; state: IndexState; label: string }> => {
+    try {
+      const res = await fetch("https://searchconsole.googleapis.com/v1/urlInspection/index:inspect", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ inspectionUrl: url, siteUrl: SITE_URL, languageCode: "fr" }),
+      });
+      const s = res.ok ? (await res.json())?.inspectionResult?.indexStatusResult : null;
+      if (!s) return { url, state: "error", label: `Réponse ${res.status}` };
+      // Les états sont déduits des champs codés, pas du libellé traduit.
+      const state: IndexState = s.verdict === "PASS" ? "indexed"
+        : ["BLOCKED_BY_META_TAG", "BLOCKED_BY_HTTP_HEADER", "BLOCKED_BY_ROBOTS_TXT"].includes(s.indexingState) || s.robotsTxtState === "DISALLOWED" || s.verdict === "FAIL" ? "excluded"
+        : s.lastCrawlTime || /^Détectée|^Discovered/i.test(s.coverageState ?? "") ? "waiting"
+        : "unknown";
+      return { url, state, label: s.coverageState ?? "" };
+    } catch {
+      return { url, state: "error", label: "Pas de réponse" };
+    }
+  }));
+  return { ok: true, status: 200, results };
+}
+
 async function isAdmin(req: Request, requireAdmin: boolean): Promise<{ allowed: boolean; userId?: string }> {
   const authHeader = req.headers.get("Authorization");
   if (!authHeader) return { allowed: false };
@@ -115,6 +144,9 @@ Deno.serve(async (req) => {
         break;
       case "submit":
         result = await submitSitemap();
+        break;
+      case "inspect":
+        result = await inspectUrls(body.urls);
         break;
       case "verify_token":
         result = await getVerificationToken();

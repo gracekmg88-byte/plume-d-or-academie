@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { countStates, isFresh, readIndexReport, runIndexReport, type IndexState } from "@/lib/gsc";
 
 interface GscResp {
   action: string;
@@ -21,6 +22,14 @@ interface GscResp {
 
 const POLL_MS = 30_000;
 
+const STATE_LABEL: Record<IndexState, string> = {
+  indexed: "Dans Google",
+  waiting: "Vues par Google, pas encore ajoutées",
+  unknown: "Pas encore découvertes",
+  excluded: "Refusées",
+  error: "Sans réponse",
+};
+
 export default function AdminSeo() {
   const { user, isAdmin, loading } = useAuth();
   const navigate = useNavigate();
@@ -28,6 +37,9 @@ export default function AdminSeo() {
   const [busy, setBusy] = useState<string | null>(null);
   const [autoRan, setAutoRan] = useState(false);
   const [lastChecked, setLastChecked] = useState<Date | null>(null);
+  const [report, setReport] = useState(readIndexReport);
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
+  const countingRef = useRef(false);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   useEffect(() => {
@@ -54,6 +66,26 @@ export default function AdminSeo() {
       setBusy(null);
     }
   };
+
+  const countIndexed = async () => {
+    if (countingRef.current) return;
+    countingRef.current = true;
+    setProgress({ done: 0, total: 0 });
+    try {
+      setReport(await runIndexReport((done, total) => setProgress({ done, total })));
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Erreur");
+    } finally {
+      countingRef.current = false;
+      setProgress(null);
+    }
+  };
+
+  // Le comptage réel interroge Google page par page : une fois par jour suffit, sinon bouton « Recompter ».
+  useEffect(() => {
+    if (user && isAdmin && !isFresh(readIndexReport())) void countIndexed();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user, isAdmin]);
 
   // Initial load + auto-onboard if not yet verified/submitted
   useEffect(() => {
@@ -95,13 +127,14 @@ export default function AdminSeo() {
   const sm = data?.sitemap;
   const webContent = Array.isArray(sm?.contents) ? sm.contents.find((c: any) => c.type === "web") : null;
   const submitted = Number(webContent?.submitted ?? 0);
-  const indexed = Number(webContent?.indexed ?? 0);
   const lastSubmitted = sm?.lastSubmitted ? new Date(sm.lastSubmitted).toLocaleString("fr-FR") : "—";
   const lastDownloaded = sm?.lastDownloaded ? new Date(sm.lastDownloaded).toLocaleString("fr-FR") : "—";
   const sitemapKnown = data?.status === 200;
   const sitemapPending = data?.status === 404;
   const hasErrors = (sm?.errors ?? 0) > 0 || (sm?.warnings ?? 0) > 0;
-  const indexationRate = submitted > 0 ? Math.round((indexed / submitted) * 100) : 0;
+  const counts = report ? countStates(report.results) : null;
+  const inspected = report && counts ? report.results.length - counts.error : 0;
+  const pending = report?.results.filter((r) => r.state !== "indexed") ?? [];
   const verifyStep = data?.steps?.verify;
   const verifyKnown = verifyStep !== undefined;
   const verifyOk = verifyStep?.ok === true;
@@ -190,10 +223,10 @@ export default function AdminSeo() {
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-              <Stat label="URLs découvertes" value={submitted.toString()} />
-              <Stat label="URLs indexées" value={indexed.toString()} />
-              <Stat label="Taux d'indexation" value={`${indexationRate}%`} />
-              <Stat label="Erreurs / Warnings" value={`${sm?.errors ?? 0} / ${sm?.warnings ?? 0}`} highlight={hasErrors} />
+              <Stat label="Pages envoyées" value={submitted.toString()} />
+              <Stat label="Pages dans Google" value={counts ? counts.indexed.toString() : "…"} />
+              <Stat label="Taux d'indexation" value={counts && inspected > 0 ? `${Math.round((counts.indexed / inspected) * 100)} %` : "…"} />
+              <Stat label="Erreurs / Avertissements" value={`${sm?.errors ?? 0} / ${sm?.warnings ?? 0}`} highlight={hasErrors} />
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm text-muted-foreground">
               <div><span className="font-medium text-foreground">Dernière soumission :</span> {lastSubmitted}</div>
@@ -213,9 +246,50 @@ export default function AdminSeo() {
 
         <Card>
           <CardHeader>
+            <CardTitle>État de chaque page dans Google</CardTitle>
+            <CardDescription>
+              {progress
+                ? `Comptage en cours : ${progress.done} / ${progress.total || "…"}`
+                : report
+                  ? `Compté le ${new Date(report.at).toLocaleString("fr-FR")}, sur ${report.results.length} pages`
+                  : "Pas encore compté"}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {counts && (
+              <ul className="divide-y text-sm">
+                {(Object.keys(STATE_LABEL) as IndexState[]).filter((k) => k !== "error" || counts.error > 0).map((k) => (
+                  <li key={k} className="flex justify-between gap-4 py-2">
+                    <span>{STATE_LABEL[k]}</span><span className="font-semibold tabular-nums">{counts[k]}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <Button variant="outline" onClick={() => void countIndexed()} disabled={!!progress}>
+              {progress ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
+              <span className="ml-2">Recompter</span>
+            </Button>
+            {pending.length > 0 && (
+              <details className="text-sm">
+                <summary className="cursor-pointer font-medium">Voir les {pending.length} pages qui ne sont pas encore dans Google</summary>
+                <ul className="mt-3 space-y-2 max-h-96 overflow-auto">
+                  {pending.map((r) => (
+                    <li key={r.url}>
+                      <a href={r.url} target="_blank" rel="noreferrer" className="break-all text-primary hover:underline">{decodeURI(new URL(r.url).pathname)}</a>
+                      <div className="text-xs text-muted-foreground">{r.label || STATE_LABEL[r.state]}</div>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
             <CardTitle>Soumission automatique</CardTitle>
             <CardDescription>
-              À chaque création ou mise à jour d'une publication, le sitemap est automatiquement re-soumis à Google Search Console.
+              Le plan du site est renvoyé à Google quand vous enregistrez une publication, approuvez un dépôt ou publiez l'ouvrage d'un auteur.
               La vérification de propriété est aussi tentée automatiquement à l'ouverture de cette page.
             </CardDescription>
           </CardHeader>
