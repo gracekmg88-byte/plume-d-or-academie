@@ -1821,6 +1821,48 @@ export type Database = {
         }
         Relationships: []
       }
+      student_submission_reviews: {
+        Row: {
+          ai: Json | null
+          checks: Json
+          created_at: string
+          id: string
+          pdf_sha256: string | null
+          real_page_count: number | null
+          requested_by: string | null
+          score: number
+          similar_works: Json
+          submission_id: string
+          verdict: string
+        }
+        Insert: {
+          ai?: Json | null
+          checks?: Json
+          created_at?: string
+          id?: string
+          pdf_sha256?: string | null
+          real_page_count?: number | null
+          requested_by?: string | null
+          score: number
+          similar_works?: Json
+          submission_id: string
+          verdict: string
+        }
+        Update: {
+          ai?: Json | null
+          checks?: Json
+          created_at?: string
+          id?: string
+          pdf_sha256?: string | null
+          real_page_count?: number | null
+          requested_by?: string | null
+          score?: number
+          similar_works?: Json
+          submission_id?: string
+          verdict?: string
+        }
+        Relationships: []
+      }
       submission_reviews: {
         Row: {
           ai: Json | null

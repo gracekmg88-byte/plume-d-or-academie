@@ -42,7 +42,7 @@ export function SubmissionsList({ submissions }: Props) {
                 </Badge>
               </div>
               {sub.admin_note && (
-                <p className="mt-2 text-sm text-muted-foreground bg-muted/50 rounded px-3 py-2">
+                <p className="whitespace-pre-line mt-2 text-sm text-muted-foreground bg-muted/50 rounded px-3 py-2">
                   Note admin : {sub.admin_note}
                 </p>
               )}

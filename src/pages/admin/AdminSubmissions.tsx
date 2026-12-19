@@ -2,8 +2,8 @@ import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { BACK_TO_DASHBOARD_STATE } from "@/lib/admin-nav";
 import {
-  Feather, LogOut, GraduationCap, ArrowLeft, Check, X, Eye,
-  FileText, Clock, CheckCircle, XCircle, Loader2,
+  Feather, LogOut, GraduationCap, ArrowLeft, Check, X, Eye, ScanSearch,
+  Clock, CheckCircle, XCircle, Loader2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -12,7 +12,7 @@ import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
 import {
-  Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
+  Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter,
 } from "@/components/ui/dialog";
 import { useAuth } from "@/hooks/useAuth";
 import { useQueryClient } from "@tanstack/react-query";
@@ -23,6 +23,9 @@ import { toast } from "sonner";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 import { cn } from "@/lib/utils";
+import { useRunStudentReview, useStudentReviews, type StudentReview } from "@/hooks/useStudentReview";
+import { StudentReviewBadge, StudentReviewReport } from "@/components/admin/StudentReviewReport";
+import { rejectionDraft } from "@/lib/rejection-draft";
 import { SubmissionPdfDialog } from "@/components/publications/SubmissionPdfDialog";
 
 const statusConfig: Record<string, { label: string; icon: typeof Clock; className: string }> = {
@@ -43,6 +46,12 @@ export default function AdminSubmissions() {
   const [action, setAction] = useState<"approve" | "reject" | null>(null);
   // Fichier affiché dans le lecteur intégré (au lieu d'un nouvel onglet souvent bloqué).
   const [viewing, setViewing] = useState<Submission | null>(null);
+  // Vérification par le robot : rapport ouvert, vérifications en cours, confirmation demandée si problème sérieux.
+  const { data: reviews = {} } = useStudentReviews(!!user && isAdmin);
+  const runReview = useRunStudentReview();
+  const [reviewing, setReviewing] = useState<Submission | null>(null);
+  const [running, setRunning] = useState<string[]>([]);
+  const [confirmed, setConfirmed] = useState(false);
 
   if (loading) {
     return (
@@ -76,6 +85,31 @@ export default function AdminSubmissions() {
     return data.signedUrl;
   };
 
+  const verify = async (sub: Submission) => {
+    if (running.includes(sub.id)) return;
+    setRunning((r) => [...r, sub.id]);
+    try {
+      await runReview.mutateAsync(sub.id);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "La vérification n'a pas pu être faite.");
+    } finally {
+      setRunning((r) => r.filter((id) => id !== sub.id));
+    }
+  };
+
+  const openReview = (sub: Submission) => {
+    setReviewing(sub);
+    if (!reviews[sub.id]) void verify(sub);
+  };
+
+  const openAction = (sub: Submission, next: "approve" | "reject") => {
+    setReviewing(null);
+    setConfirmed(false);
+    setAdminNote(next === "reject" ? rejectionDraft(reviews[sub.id]?.checks ?? []) : "");
+    setSelected(sub);
+    setAction(next);
+  };
+
   const closeDialog = () => {
     if (busyRef.current) return; // traitement en cours : on garde la fenêtre ouverte
     setSelected(null);
@@ -84,7 +118,7 @@ export default function AdminSubmissions() {
   };
 
   const handleAction = async () => {
-    if (!selected || !action || busyRef.current) return;
+    if (!selected || !action || busyRef.current || (needsConfirm && !confirmed)) return;
     busyRef.current = true;
     setBusy(true);
     try {
@@ -108,6 +142,9 @@ export default function AdminSubmissions() {
       }
     }
   };
+
+  const selectedReview: StudentReview | undefined = selected ? reviews[selected.id] : undefined;
+  const needsConfirm = action === "approve" && selectedReview?.verdict === "blocking";
 
   const pendingCount = submissions.filter((s) => s.status === "pending").length;
 
@@ -185,12 +222,26 @@ export default function AdminSubmissions() {
                           <StIcon className="h-3 w-3" />
                           {st.label}
                         </Badge>
+                        {reviews[sub.id] && <StudentReviewBadge verdict={reviews[sub.id].verdict} className="mt-1" />}
                       </TableCell>
                       <TableCell className="text-muted-foreground text-sm">
                         {format(new Date(sub.created_at), "dd/MM/yyyy", { locale: fr })}
                       </TableCell>
                       <TableCell className="text-right">
                         <div className="flex items-center justify-end gap-1">
+                          {sub.file_url && (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="gap-1.5"
+                              onClick={() => openReview(sub)}
+                            >
+                              {running.includes(sub.id)
+                                ? <Loader2 className="h-4 w-4 animate-spin" />
+                                : <ScanSearch className="h-4 w-4" />}
+                              {running.includes(sub.id) ? "Vérification…" : reviews[sub.id] ? "Rapport" : "Vérifier"}
+                            </Button>
+                          )}
                           {sub.file_url && (
                             <Button
                               variant="ghost"
@@ -207,10 +258,8 @@ export default function AdminSubmissions() {
                                 variant="ghost"
                                 size="icon"
                                 className="text-green-600"
-                                onClick={() => {
-                                  setSelected(sub);
-                                  setAction("approve");
-                                }}
+                                title="Approuver"
+                                onClick={() => openAction(sub, "approve")}
                               >
                                 <Check className="h-4 w-4" />
                               </Button>
@@ -218,10 +267,8 @@ export default function AdminSubmissions() {
                                 variant="ghost"
                                 size="icon"
                                 className="text-destructive"
-                                onClick={() => {
-                                  setSelected(sub);
-                                  setAction("reject");
-                                }}
+                                title="Refuser"
+                                onClick={() => openAction(sub, "reject")}
                               >
                                 <X className="h-4 w-4" />
                               </Button>
@@ -255,8 +302,27 @@ export default function AdminSubmissions() {
                 <p><strong>Faculté :</strong> {selected.faculty}</p>
                 <p><strong>Année :</strong> {selected.academic_year}</p>
               </div>
+              {action === "approve" && !selectedReview && (
+                <p className="text-sm text-muted-foreground">
+                  Ce document n'a pas encore été vérifié par le robot. Nous vous conseillons de le vérifier avant de le publier.
+                </p>
+              )}
+              {needsConfirm && (
+                <div className="rounded-lg border border-destructive/40 bg-destructive/5 p-3 space-y-2 text-sm">
+                  <p className="font-medium">Le robot a trouvé un problème sérieux :</p>
+                  <ul className="list-disc pl-5">
+                    {selectedReview!.checks.filter((c) => c.level === "blocking").map((c, i) => <li key={i}>{c.label}</li>)}
+                  </ul>
+                  <label className="flex items-start gap-2 cursor-pointer">
+                    <input type="checkbox" className="mt-1" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} />
+                    J'ai contrôlé le document et je veux quand même le publier.
+                  </label>
+                </div>
+              )}
               <div className="space-y-2">
-                <label className="text-sm font-medium">Note (optionnelle)</label>
+                <label className="text-sm font-medium">
+                  {action === "reject" ? "Motif du refus, visible par l'étudiant (modifiable)" : "Note (optionnelle)"}
+                </label>
                 <Textarea
                   value={adminNote}
                   onChange={(e) => setAdminNote(e.target.value)}
@@ -265,6 +331,7 @@ export default function AdminSubmissions() {
                       ? "Félicitations pour votre travail..."
                       : "Raison du refus..."
                   }
+                  rows={action === "reject" ? 6 : 3}
                   maxLength={500}
                 />
               </div>
@@ -276,7 +343,7 @@ export default function AdminSubmissions() {
             </Button>
             <Button
               onClick={handleAction}
-              disabled={busy}
+              disabled={busy || (needsConfirm && !confirmed)}
               aria-busy={busy}
               className={action === "reject" ? "bg-destructive hover:bg-destructive/90" : ""}
             >
@@ -288,6 +355,36 @@ export default function AdminSubmissions() {
                 : "Refuser"}
             </Button>
           </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Rapport du robot */}
+      <Dialog open={!!reviewing} onOpenChange={(o) => !o && setReviewing(null)}>
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Vérification du document</DialogTitle>
+            <DialogDescription>{reviewing?.title} — {reviewing?.student_name}</DialogDescription>
+          </DialogHeader>
+          {reviewing && (
+            <StudentReviewReport
+              review={reviews[reviewing.id]}
+              running={running.includes(reviewing.id)}
+              onRun={() => verify(reviewing)}
+            />
+          )}
+          {reviewing && (
+            <DialogFooter className="gap-2 sm:space-x-0">
+              <Button variant="outline" className="gap-2" onClick={() => setViewing(reviewing)}>
+                <Eye className="h-4 w-4" /> Lire le PDF
+              </Button>
+              {reviewing.status === "pending" && (
+                <>
+                  <Button variant="destructive" onClick={() => openAction(reviewing, "reject")}>Refuser…</Button>
+                  <Button onClick={() => openAction(reviewing, "approve")}>Approuver…</Button>
+                </>
+              )}
+            </DialogFooter>
+          )}
         </DialogContent>
       </Dialog>
 

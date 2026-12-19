@@ -12,12 +12,14 @@ const db = vi.hoisted(() => ({
   status: "pending", insertError: null as unknown, copyError: null as unknown,
   copies: [] as string[], uploads: [] as string[], publications: [] as Record<string, unknown>[],
   release: null as null | (() => void), hold: false,
+  reviews: [] as unknown[], report: null as unknown, invoked: 0,
 }));
 
 vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: { id: "a" }, isAdmin: true, loading: false }) }));
 vi.mock("@/components/publications/SubmissionPdfDialog", () => ({ SubmissionPdfDialog: () => null }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
+    functions: { invoke: async () => { db.invoked++; return { data: db.report, error: null }; } },
     storage: {
       from: () => ({
         copy: async (_s: string, dest: string) => {
@@ -31,7 +33,7 @@ vi.mock("@/integrations/supabase/client", () => ({
       }),
     },
     from: (table: string) => ({
-      select: () => ({ order: async () => ({ data: [{ ...sub, status: db.status }], error: null }) }),
+      select: () => ({ order: async () => ({ data: table === "student_submission_reviews" ? db.reviews : [{ ...sub, status: db.status }], error: null }) }),
       insert: async (row: Record<string, unknown>) => {
         if (table === "publications" && !db.insertError) db.publications.push(row);
         return { error: db.insertError };
@@ -56,7 +58,7 @@ import AdminSubmissions from "./AdminSubmissions";
 import { approveSubmission, safeFileName } from "@/lib/submission-approval";
 
 beforeEach(() => {
-  Object.assign(db, { status: "pending", insertError: null, copyError: null, copies: [], uploads: [], publications: [], release: null, hold: false });
+  Object.assign(db, { status: "pending", insertError: null, copyError: null, copies: [], uploads: [], publications: [], release: null, hold: false, reviews: [], report: null, invoked: 0 });
 });
 
 describe("approbation d'un dépôt d'étudiant", () => {
@@ -107,5 +109,46 @@ describe("approbation d'un dépôt d'étudiant", () => {
 
   it("nettoie le nom du fichier", () => {
     expect(safeFileName("a/3. Mémoire été (2).PDF")).toBe("3-Memoire-ete-2.pdf");
+  });
+});
+
+const report = {
+  id: "r1", submission_id: "s1", verdict: "blocking", real_page_count: 21, ai: null, similar_works: [], created_at: "2026-12-19T12:00:00Z",
+  checks: [{ id: "complete", level: "blocking", label: "Document incomplet", detail: "Page 21" }],
+};
+const show = () => render(
+  <QueryClientProvider client={new QueryClient()}><MemoryRouter><AdminSubmissions /></MemoryRouter></QueryClientProvider>,
+);
+
+describe("vérification avant approbation", () => {
+  it("« Vérifier » lance le robot une fois, affiche le rapport et ne change pas le statut", async () => {
+    db.report = report;
+    show();
+    fireEvent.click(await screen.findByRole("button", { name: "Vérifier" }));
+    await screen.findByText("Document incomplet");
+    expect(db.invoked).toBe(1);
+    expect(db.status).toBe("pending");
+    expect(db.publications).toHaveLength(0);
+  });
+
+  it("problème sérieux : publication seulement après confirmation", async () => {
+    db.reviews = [report];
+    show();
+    fireEvent.click(await screen.findByRole("button", { name: "Rapport" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Approuver…" }));
+    const button = await screen.findByRole("button", { name: "Approuver et publier" });
+    expect(button).toBeDisabled();
+    fireEvent.click(screen.getByRole("checkbox"));
+    expect(button).toBeEnabled();
+    fireEvent.click(button);
+    await waitFor(() => expect(db.publications).toHaveLength(1));
+  });
+
+  it("refus : motif déjà écrit d'après le rapport", async () => {
+    db.reviews = [report];
+    show();
+    fireEvent.click(await screen.findByRole("button", { name: "Rapport" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Refuser…" }));
+    expect((await screen.findByRole("textbox") as HTMLTextAreaElement).value).toContain("le document est incomplet");
   });
 });
