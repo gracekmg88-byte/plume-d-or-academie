@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback, memo } from "react";
 import { cn } from "@/lib/utils";
 import { Book } from "lucide-react";
-import { getCachedUri, cacheImage } from "@/lib/image-cache";
+import { getCachedUri, getMemoryUri, cacheImage } from "@/lib/image-cache";
 import { Capacitor } from "@capacitor/core";
 
 interface CachedImageProps extends React.ImgHTMLAttributes<HTMLImageElement> {
@@ -15,6 +15,19 @@ interface CachedImageProps extends React.ImgHTMLAttributes<HTMLImageElement> {
 // In-memory cache for loaded image URLs (web only)
 const imageCache = new Set<string>();
 
+// Images gardées en main : sans cela le navigateur peut les oublier entre deux pages, et la photo
+// d'en-tête arrivait un instant après le texte. Photos du site toujours, couvertures les 40 dernières.
+const heldImages = new Map<string, HTMLImageElement>();
+const isSiteAsset = (url: string) => url.startsWith("/") || url.startsWith(window.location.origin);
+function holdImage(url: string, img: HTMLImageElement) {
+  heldImages.delete(url);
+  heldImages.set(url, img);
+  if (heldImages.size <= 40) return;
+  for (const key of heldImages.keys()) {
+    if (!isSiteAsset(key)) { heldImages.delete(key); break; }
+  }
+}
+
 // Preload an image and cache it
 export function preloadImage(url: string): Promise<void> {
   if (imageCache.has(url)) return Promise.resolve();
@@ -22,7 +35,10 @@ export function preloadImage(url: string): Promise<void> {
     const img = new Image();
     img.onload = () => {
       imageCache.add(url);
-      resolve();
+      holdImage(url, img);
+      // Décodée d'avance : elle s'affiche en même temps que la page.
+      if (typeof img.decode === "function") img.decode().then(() => resolve(), () => resolve());
+      else resolve();
     };
     img.onerror = reject;
     img.src = url;
@@ -49,7 +65,7 @@ export const CachedImage = memo(function CachedImage({
   const isCached = imageCache.has(src);
   const [loaded, setLoaded] = useState(isCached);
   const [error, setError] = useState(false);
-  const [resolvedSrc, setResolvedSrc] = useState<string>(isCached ? src : "");
+  const [resolvedSrc, setResolvedSrc] = useState<string>(isCached ? (isNative && getMemoryUri(src)) || src : "");
   const imgRef = useRef<HTMLImageElement>(null);
   const observerRef = useRef<IntersectionObserver | null>(null);
   const [inView, setInView] = useState(isCached);
@@ -156,8 +172,8 @@ export const CachedImage = memo(function CachedImage({
           ref={imgRef}
           src={resolvedSrc}
           alt={alt}
-          loading={loading ?? "lazy"}
-          decoding="async"
+          loading={loading ?? (isCached ? "eager" : "lazy")}
+          decoding={isCached ? "sync" : "async"}
           onLoad={handleLoad}
           onError={handleError}
           className={cn(

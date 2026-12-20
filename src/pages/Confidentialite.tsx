@@ -149,7 +149,7 @@ export default function Confidentialite() {
 
       {/* Bandeau bleu nuit plein + texte clair, comme Contact / À propos (l'ancien dégradé vers le blanc rendait le texte foncé illisible). */}
       <section className="relative overflow-hidden py-12 md:py-16">
-        <div className="absolute inset-0">
+        <div className="absolute inset-0 bg-secondary">
           <img src={heroImage} alt="" className="h-full w-full object-cover" loading="eager" decoding="sync" />
           <div className="absolute inset-0 bg-gradient-to-r from-secondary via-secondary/95 to-secondary/80" />
         </div>

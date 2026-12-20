@@ -11,7 +11,8 @@ import { PushNotificationInit } from "@/components/PushNotificationInit";
 import { WelcomeDialogs } from "@/components/layout/WelcomeDialogs";
 import { ThemeProvider } from "@/contexts/ThemeContext";
 import { LanguageProvider } from "@/contexts/LanguageContext";
-import { AuthProvider } from "@/hooks/useAuth";
+import { AuthProvider, useAuth } from "@/hooks/useAuth";
+import { recommendationsQuery } from "@/hooks/useRecommendations";
 import { getSavedScrollPosition, saveScrollPosition } from "@/lib/scroll-restoration";
 import { recordVisit } from "@/lib/nav-history";
 import { rememberReturn } from "@/lib/signup-invite";
@@ -43,6 +44,7 @@ import {
   loadPublicationPage,
   loadResetPasswordPage,
   preloadCommonRoutes,
+  preloadMenuContent,
 } from "@/lib/route-preload";
 
 // Eager-load the home page for instant first paint
@@ -403,8 +405,18 @@ function PageLoader() {
 }
 
 function NavigationWarmup() {
+  const { user, authReady } = useAuth();
+  const userId = user?.id;
+  useEffect(() => {
+    if (!authReady) return;
+    // Rangée « Pour vous » de la bibliothèque (12 ouvrages) prête avant le premier clic.
+    const timer = window.setTimeout(() => void queryClient.prefetchQuery(recommendationsQuery(userId, 12)), 2500);
+    return () => window.clearTimeout(timer);
+  }, [authReady, userId]);
+
   useEffect(() => {
     preloadCommonRoutes();
+    const heroTimer = window.setTimeout(preloadMenuContent, 2500);
 
     // Global prefetch: any internal <a> link warms its route bundle on
     // hover / focus / touch so the next click feels instant.
@@ -455,6 +467,7 @@ function NavigationWarmup() {
     document.addEventListener("pointerdown", prepareBeforeNavigation, { capture: true, passive: true });
 
     return () => {
+      window.clearTimeout(heroTimer);
       document.removeEventListener("mouseover", handler);
       document.removeEventListener("focusin", handler);
       document.removeEventListener("touchstart", handler);

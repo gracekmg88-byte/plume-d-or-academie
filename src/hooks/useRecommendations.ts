@@ -49,27 +49,30 @@ async function popularFallback(limit: number): Promise<Recommendation[]> {
 export function useRecommendations(limit = 10) {
   const { user } = useAuth();
 
-  return useQuery<Recommendation[]>({
-    queryKey: ["recommendations", user?.id ?? "visiteur", limit],
-    staleTime: 5 * 60 * 1000,
-    queryFn: async () => {
-      const { data: ranked, error } = await supabase.rpc("recommend_for_you", { p_limit: limit });
-      if (error || !ranked) return popularFallback(limit);
-      if (ranked.length === 0) return [];
-
-      const ids = ranked.map((r) => r.publication_id);
-      const reasons = new Map(ranked.map((r) => [r.publication_id, r.reason as RecommendationReason]));
-      const { data: pubs, error: pubErr } = await supabase
-        .from("publications")
-        .select(COLUMNS)
-        .in("id", ids)
-        .eq("is_published", true);
-      if (pubErr) throw pubErr;
-
-      return orderByIds(ids, (pubs || []) as PubRow[]).map((p) => ({
-        ...p,
-        reason: reasons.get(p.id) ?? null,
-      }));
-    },
-  });
+  return useQuery<Recommendation[]>(recommendationsQuery(user?.id, limit));
 }
+
+/** Aussi utilisée pour préparer la rangée « Pour vous » avant l'ouverture de la bibliothèque. */
+export const recommendationsQuery = (userId: string | undefined, limit: number) => ({
+  queryKey: ["recommendations", userId ?? "visiteur", limit],
+  staleTime: 5 * 60 * 1000,
+  queryFn: async (): Promise<Recommendation[]> => {
+    const { data: ranked, error } = await supabase.rpc("recommend_for_you", { p_limit: limit });
+    if (error || !ranked) return popularFallback(limit);
+    if (ranked.length === 0) return [];
+
+    const ids = ranked.map((r) => r.publication_id);
+    const reasons = new Map(ranked.map((r) => [r.publication_id, r.reason as RecommendationReason]));
+    const { data: pubs, error: pubErr } = await supabase
+      .from("publications")
+      .select(COLUMNS)
+      .in("id", ids)
+      .eq("is_published", true);
+    if (pubErr) throw pubErr;
+
+    return orderByIds(ids, (pubs || []) as PubRow[]).map((p) => ({
+      ...p,
+      reason: reasons.get(p.id) ?? null,
+    }));
+  },
+});

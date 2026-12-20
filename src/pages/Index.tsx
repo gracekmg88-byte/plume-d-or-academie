@@ -105,7 +105,7 @@ export default function Index() {
       />
       {/* Hero Section */}
       <section className="relative overflow-hidden">
-        <div className="absolute inset-0">
+        <div className="absolute inset-0 bg-secondary">
           <img src={heroImage} alt="Bibliothèque académique" className="h-full w-full object-cover" loading="eager" decoding="sync" />
           <div className="absolute inset-0 bg-gradient-to-r from-secondary/95 via-secondary/80 to-secondary/60" />
         </div>

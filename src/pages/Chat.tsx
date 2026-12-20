@@ -1,4 +1,5 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useLayoutEffect, useRef } from "react";
+import { fetchChatMessages, lastChatMessages, rememberChatMessages, type ChatMessage } from "@/lib/chat-messages";
 import { Link } from "react-router-dom";
 import { Send, Trash2, MessageCircle, LogIn } from "lucide-react";
 import { Layout } from "@/components/layout/Layout";
@@ -17,41 +18,31 @@ import {
 } from "@/components/ui/alert-dialog";
 import { ReportButton, communityErrorMessage } from "@/components/community/ReportButton";
 
-interface ChatMessage {
-  id: string;
-  user_id: string;
-  user_name: string;
-  content: string;
-  created_at: string;
-}
-
 export default function Chat() {
   const { user, isAdmin } = useAuth();
   const { t, language } = useLanguage();
   const dateLocale = language === "fr" ? fr : enUS;
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [messages, setMessages] = useState<ChatMessage[]>(() => lastChatMessages() ?? []);
   const [newMessage, setNewMessage] = useState("");
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !lastChatMessages());
   const [sending, setSending] = useState(false);
   const [loadError, setLoadError] = useState(false);
   const [toDelete, setToDelete] = useState<string | null>(null);
-  const bottomRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
 
   // Les 200 messages les PLUS RÉCENTS (lisibles aussi par les visiteurs), du plus ancien au plus récent.
   useEffect(() => {
-    const fetchMessages = async () => {
-      const { data, error } = await supabase
-        .from("chat_messages")
-        .select("*")
-        .order("created_at", { ascending: false })
-        .limit(200);
-      if (error) setLoadError(true);
-      else setMessages(((data ?? []) as ChatMessage[]).reverse());
+    let active = true;
+    void fetchChatMessages().then((list) => {
+      if (!active) return;
+      if (list) setMessages(list);
+      else if (!lastChatMessages()) setLoadError(true);
       setLoading(false);
-    };
-    fetchMessages();
+    });
+    return () => { active = false; };
   }, []);
+
+  useEffect(() => { if (!loading && !loadError) rememberChatMessages(messages); }, [messages, loading, loadError]);
 
   // Realtime subscription
   useEffect(() => {
@@ -80,8 +71,13 @@ export default function Chat() {
   }, []);
 
   // Auto-scroll to bottom on new messages
-  useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+  const firstScroll = useRef(true);
+  useLayoutEffect(() => {
+    // Seulement la zone des messages : scrollIntoView faisait aussi descendre toute la page.
+    const box = containerRef.current;
+    if (!box || !messages.length) return;
+    box.scrollTo({ top: box.scrollHeight, behavior: firstScroll.current ? "auto" : "smooth" });
+    firstScroll.current = false;
   }, [messages]);
 
   const handleSend = async (e: React.FormEvent) => {
@@ -209,7 +205,6 @@ export default function Chat() {
                 );
               })
             )}
-            <div ref={bottomRef} />
           </div>
 
           {/* Input area */}

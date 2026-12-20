@@ -7,13 +7,17 @@ import { cn } from "@/lib/utils";
 
 const STORAGE_KEY = "plume-theme-suggestion-date";
 
+// Déjà à l'écran : elle reste en place quand on change de page (avant : disparition puis retour 3 s après).
+let onScreen = false;
+
 export function ThemeSuggestionBanner() {
   const { t } = useLanguage();
   const { theme, toggleTheme } = useTheme();
-  const [visible, setVisible] = useState(false);
-  const [show, setShow] = useState(false);
+  const [visible, setVisible] = useState(onScreen);
+  const [show, setShow] = useState(onScreen);
 
   useEffect(() => {
+    if (onScreen) return;
     // Check if already shown today
     const lastShown = localStorage.getItem(STORAGE_KEY);
     const today = new Date().toDateString();
@@ -28,6 +32,7 @@ export function ThemeSuggestionBanner() {
 
     // Show after 3 seconds
     const timer = setTimeout(() => {
+      onScreen = true;
       setVisible(true);
       requestAnimationFrame(() => setShow(true));
     }, 3000);
@@ -36,6 +41,7 @@ export function ThemeSuggestionBanner() {
   }, [theme]);
 
   const dismiss = () => {
+    onScreen = false;
     setShow(false);
     localStorage.setItem(STORAGE_KEY, new Date().toDateString());
     setTimeout(() => setVisible(false), 300);

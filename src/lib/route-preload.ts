@@ -1,5 +1,8 @@
 import heroLibraryImage from "@/assets/hero-library.webp";
 import heroBibliothequeImage from "@/assets/hero-bibliotheque.webp";
+import heroAProposImage from "@/assets/hero-apropos.webp";
+import heroContactImage from "@/assets/hero-contact.webp";
+import { fetchChatMessages, lastChatMessages, rememberChatMessages } from "@/lib/chat-messages";
 import { preloadImage } from "@/components/ui/cached-image";
 
 export const loadBibliothequePage = () => import("@/pages/Bibliotheque");
@@ -84,6 +87,18 @@ export function preloadCommonRoutes() {
   ]);
 }
 
+function preloadChat() {
+  if (!lastChatMessages()) void fetchChatMessages().then((list) => { if (list && !lastChatMessages()) rememberChatMessages(list); });
+}
+
+/** Photos d'en-tête et messages du Chat pour les pages du menu, chargés au calme (pas en mode économie de données). */
+export function preloadMenuContent() {
+  const c = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+  if (c?.saveData || /2g/.test(c?.effectiveType ?? "")) return;
+  preloadChat();
+  new Set(ROUTE_ASSETS.flatMap(([, urls]) => urls)).forEach((url) => { preloadImage(url).catch(() => {}); });
+}
+
 export function preloadPublicationFlow() {
   void Promise.allSettled([
     loadPublicationPage(),
@@ -142,6 +157,11 @@ const warming = new Map<string, Promise<void>>();
 const ROUTE_ASSETS: Array<[string, string[]]> = [
   ["/bibliotheque", [heroBibliothequeImage]],
   ["/", [heroLibraryImage]],
+  ["/a-propos", [heroAProposImage]],
+  ["/contact", [heroContactImage]],
+  ["/confidentialite", [heroBibliothequeImage]],
+  ["/guide-auteur", [heroLibraryImage]],
+  ["/guide-article", [heroLibraryImage]],
 ];
 
 function getRouteLoader(to: string) {
@@ -182,9 +202,14 @@ export function ensureRouteReady(to: string) {
 
 export function ensureRouteAssetsReady(to: string) {
   const path = to.split("?")[0].split("#")[0] || "/";
+  if (path === "/chat") preloadChat();
   const match = ROUTE_ASSETS.find(([route]) => route === path);
   if (!match) return Promise.resolve();
-  return Promise.allSettled(match[1].map((url) => preloadImage(url))).then(() => undefined);
+  // Photo d'en-tête prête avant d'ouvrir la page, sans jamais retenir la personne plus d'une seconde.
+  return Promise.race([
+    Promise.allSettled(match[1].map((url) => preloadImage(url))).then(() => undefined),
+    new Promise<void>((resolve) => setTimeout(resolve, 1000)),
+  ]);
 }
 
 export function ensureNavigationReady(to: string) {

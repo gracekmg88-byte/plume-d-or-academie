@@ -1,5 +1,4 @@
-import { useState, type MouseEvent } from "react";
-import { flushSync } from "react-dom";
+import { useEffect, useState, type MouseEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Menu, X, BookOpen, Feather, User, LogIn, Crown, Sun, Moon, Globe, MessageCircle } from "lucide-react";
 import { NotificationCenter } from "@/components/layout/NotificationCenter";
@@ -44,11 +43,12 @@ export function Header() {
     }
     saveScrollPosition(getCurrentHistoryEntryKey(), `${location.pathname}${location.search}`, window.scrollY);
     await ensureNavigationReady(href);
-    flushSync(() => {
-      setMobileMenuOpen(false);
-      navigate(href);
-    });
+    // Le menu se ferme AVEC l'arrivée de la page (effet ci-dessous) : le fermer avant laissait
+    // revoir l'ancienne page un instant.
+    navigate(href);
   };
+
+  useEffect(() => { setMobileMenuOpen(false); }, [location.key]);
 
   return (
     <header className="sticky top-0 z-50 w-full border-b border-border/50 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80">
@@ -169,8 +169,9 @@ export function Header() {
       </div>
 
       {/* Mobile Menu */}
+      {/* Par-dessus la page : dans le flux, il la poussait vers le bas (position de retour faussée). */}
       {mobileMenuOpen && (
-        <div className="md:hidden border-t border-border bg-background">
+        <div className="md:hidden absolute inset-x-0 top-full max-h-[calc(100vh-7.5rem)] overflow-y-auto overscroll-contain border-y border-border bg-background shadow-lg">
           <nav className="container py-4 space-y-1">
             {navLinks.map((link) => (
               <Link

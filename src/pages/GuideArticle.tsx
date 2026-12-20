@@ -140,7 +140,7 @@ export default function GuideArticle() {
 
       {/* En-tête */}
       <section className="relative overflow-hidden py-12 md:py-16">
-        <div className="absolute inset-0">
+        <div className="absolute inset-0 bg-secondary">
           <img src={heroImage} alt="" className="h-full w-full object-cover" loading="eager" decoding="sync" />
           <div className="absolute inset-0 bg-gradient-to-r from-secondary via-secondary/95 to-secondary/90" />
         </div>

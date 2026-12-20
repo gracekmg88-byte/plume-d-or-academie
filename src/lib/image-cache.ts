@@ -86,6 +86,9 @@ export async function warmUpCache(): Promise<void> {
   await saveIndex();
 }
 
+/** Copie locale déjà connue, sans attendre (évite de changer d'image juste après l'affichage). */
+export const getMemoryUri = (remoteUrl: string): string | undefined => memoryCache.get(remoteUrl);
+
 /**
  * Get a cached local URI for a remote image URL.
  */
