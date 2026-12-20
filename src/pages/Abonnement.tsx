@@ -1,3 +1,4 @@
+import { Capacitor } from "@capacitor/core";
 import { Link, Navigate } from "react-router-dom";
 import {
   Check,
@@ -13,7 +14,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { useAuth } from "@/hooks/useAuth";
 import { useBillingConfig } from "@/hooks/useBillingConfig";
 import { SEO } from "@/components/seo/SEO";
-import { useActivePlans } from "@/hooks/useMySubscription";
+import { formatPrice, useActivePlans } from "@/hooks/useMySubscription";
 
 const freeFeatures = [
   { text: "Lecture en ligne", included: true },
@@ -23,12 +24,50 @@ const freeFeatures = [
 ];
 
 export default function Abonnement() {
-  const { user } = useAuth();
+  const { user, loading } = useAuth();
   const { hidePremiumUI, comingSoonMessage } = useBillingConfig();
   const { data: activePlans = [] } = useActivePlans();
 
-  // Formules Premium proposées : la page de choix et de paiement remplace la page d'information.
-  if (activePlans.length > 0) return <Navigate to="/abonnement/payer" replace />;
+  // Formules Premium proposées : un membre connecté va directement à la page de choix et de paiement.
+  if (activePlans.length > 0 && user) return <Navigate to="/abonnement/payer" replace />;
+
+  // Visiteur (et robot de Google) : les formules sont présentées ici. Le renvoyer vers la page de
+  // connexion, en « noindex », empêchait Google d'indexer cette page. Après la connexion, il revient
+  // ici et passe aussitôt au paiement.
+  if (activePlans.length > 0 && !loading) {
+    return (
+      <Layout>
+        <SEO title="Abonnement — KMG Bibliothèque" description="Abonnement Premium KMG Bibliothèque : inscription gratuite, de nombreux documents gratuits et des ouvrages réservés aux abonnés Premium." path="/abonnement" />
+        <div className="container max-w-3xl py-12 md:py-20 space-y-8">
+          <div className="text-center space-y-4">
+            <h1 className="font-serif text-4xl md:text-5xl font-bold text-foreground">Abonnement Premium</h1>
+            <p className="text-lg text-muted-foreground leading-relaxed">
+              L'inscription est gratuite et donne accès à de nombreux documents. L'abonnement Premium ouvre aussi la lecture complète des ouvrages réservés aux abonnés.
+            </p>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            {activePlans.map((p) => (
+              <Card key={p.id}>
+                <CardHeader>
+                  <CardTitle className="font-serif text-xl">{p.name}</CardTitle>
+                  {p.description && <CardDescription>{p.description}</CardDescription>}
+                </CardHeader>
+                <CardContent>
+                  {/* Dans l'application, le prix exact est celui de Google Play, affiché au paiement. */}
+                  {!Capacitor.isNativePlatform() && <div className="text-3xl font-bold text-foreground">{formatPrice(p.price_amount, p.currency)}</div>}
+                  <div className="text-sm text-muted-foreground">{p.duration_days} jours d'accès, sans renouvellement automatique</div>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+          <div className="flex flex-col sm:flex-row justify-center gap-3">
+            <Button asChild><Link to="/auth">Se connecter pour s'abonner</Link></Button>
+            <Button asChild variant="outline"><Link to="/bibliotheque">Explorer la bibliothèque</Link></Button>
+          </div>
+        </div>
+      </Layout>
+    );
+  }
 
   // When billing is disabled, show a simple free access page
   if (hidePremiumUI) {
