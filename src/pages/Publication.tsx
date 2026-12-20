@@ -23,8 +23,8 @@ import { useTrackReading } from "@/hooks/useReadingHistory";
 import { useReadingTracker } from "@/hooks/useReadingTracker";
 import { supabase } from "@/integrations/supabase/client";
 import { FavoriteButton } from "@/components/publications/FavoriteButton";
-import { ReadingSignupInvite } from "@/components/auth/SignupInvite";
-import { rememberReturn } from "@/lib/signup-invite";
+import { ReadingGate } from "@/components/auth/ReadingGate";
+import { rememberReturn, takeOpenReader } from "@/lib/signup-invite";
 import { ShareButtons } from "@/components/publications/ShareButtons";
 import { cn } from "@/lib/utils";
 import { CommentsList } from "@/components/publications/CommentsList";
@@ -310,8 +310,13 @@ export default function Publication() {
   const hasFullAccess = hidePremiumUI || isPremium;
   // Adresse du PDF : publique (livre gratuit) ou lien temporaire délivré par le serveur après
   // vérification de l'abonnement (livre Premium).
-  const readingUrlQuery = useReadingUrl(publication as { id: string; access_level?: string | null; file_url: string | null } | undefined, isOnline && publicationFresh);
-  const readingUrl = readingUrlQuery.data ?? null;
+  const readingUrlQuery = useReadingUrl(publication as { id: string; access_level?: string | null; file_url: string | null } | undefined, isOnline && publicationFresh && !!user);
+  // Lecture réservée aux personnes connectées. Exceptions : hors ligne (document déjà gardé sur
+  // l'appareil) et lecture déjà en cours (session qui saute un instant : on ne ferme pas le lecteur).
+  const readingStarted = shownPdfRef.current?.id === id;
+  const needsLogin = isOnline && authReady && !user && !readingStarted;
+  const authPending = isOnline && !authReady && !readingStarted;
+  const readingUrl = needsLogin || authPending ? null : readingUrlQuery.data ?? null;
   const serverDenied = readingUrlQuery.error instanceof ReadingAccessError ? readingUrlQuery.error : null;
   // Refus affiché IMMÉDIATEMENT quand l'appareil sait déjà que la personne n'y a pas droit (pas
   // connectée, ou connectée sans abonnement) : plus d'attente de la réponse du serveur (1 à 3 s).
@@ -319,8 +324,7 @@ export default function Publication() {
   const predictedDenied = (() => {
     if ((publication as { access_level?: string | null } | undefined)?.access_level !== "premium") return null;
     if (premiumEnforced === false || !authReady || readingUrlQuery.data || !readingUrlQuery.isFetching) return null;
-    if (!user) return { code: "login_required" as const, message: "Connectez-vous pour lire ce document réservé aux abonnés." };
-    if (subscriptionLoading || adminChecking || isAdmin || isPremium) return null;
+    if (!user || subscriptionLoading || adminChecking || isAdmin || isPremium) return null;
     return { code: "premium_required" as const, message: "Ce document est réservé aux abonnés Premium." };
   })();
   // Ouvrage réservé aux abonnés, lecteur non abonné : l'aperçu gratuit (premières pages, adresse
@@ -332,14 +336,12 @@ export default function Publication() {
       preview_total_pages?: number | null; page_count?: number | null;
     } | undefined;
     if (!isOnline || p?.access_level !== "premium" || !p.preview_url?.startsWith("https://")) return null;
-    if (premiumEnforced === false || !authReady || readingUrl) return null;
-    if (user && (subscriptionLoading || adminChecking || isAdmin || isPremium)) return null;
+    if (premiumEnforced === false || !authReady || !user || readingUrl) return null;
+    if (subscriptionLoading || adminChecking || isAdmin || isPremium) return null;
     return { url: p.preview_url, pages: p.preview_pages || 10, totalPages: p.preview_total_pages ?? p.page_count ?? null };
   })();
-  const readingDenied: { code: string; message: string } | null = serverDenied ?? predictedDenied ?? (instantPreview
-    ? user
-      ? { code: "premium_required", message: "Ce document est réservé aux abonnés Premium." }
-      : { code: "login_required", message: "Connectez-vous pour lire ce document réservé aux abonnés." }
+  const readingDenied: { code: string; message: string } | null = needsLogin ? null : serverDenied ?? predictedDenied ?? (instantPreview
+    ? { code: "premium_required", message: "Ce document est réservé aux abonnés Premium." }
     : null);
   // Aperçu gratuit des premières pages (adresse connue dès le clic, sinon délivrée par le serveur).
   const preview = instantPreview ?? serverDenied?.preview ?? null;
@@ -349,6 +351,22 @@ export default function Publication() {
     // Accès refusé par le serveur : on retire aussi la copie hors ligne éventuelle de ce livre.
     if (serverDenied && id) void removeOfflinePublication(id).then(() => setIsCached(false)).catch(() => undefined);
   }, [readingDenied?.code, !!serverDenied, id]);
+  // Connexion faite pour lire ce document : on montre tout de suite le lecteur.
+  const readerReady = !!user && (!!readingUrl || !!preview);
+  useEffect(() => {
+    if (!readerReady || !takeOpenReader()) return;
+    const go = () => document.getElementById("document-viewer")?.scrollIntoView({ block: "start", behavior: "instant" as ScrollBehavior });
+    // Deux fois : la page reprend d'abord sa position, puis le lecteur prend sa taille.
+    const timers = [100, 1700].map((ms) => window.setTimeout(go, ms));
+    const stop = () => timers.forEach((id) => window.clearTimeout(id));
+    window.addEventListener("touchstart", stop, { passive: true, once: true });
+    window.addEventListener("wheel", stop, { passive: true, once: true });
+    return () => {
+      stop();
+      window.removeEventListener("touchstart", stop);
+      window.removeEventListener("wheel", stop);
+    };
+  }, [readerReady]);
   const dateLocale = language === "fr" ? fr : enUS;
 
   // Load offline data if not online
@@ -575,7 +593,7 @@ export default function Publication() {
   // For offline, use local PDF URI if available
   const computedPdfUrl = !isOnline && offlineData?.local_pdf_uri
     ? offlineData.local_pdf_uri
-    : !publicationFresh
+    : !publicationFresh || needsLogin || authPending
       ? null
       : readingUrl ?? ((displayPub as { access_level?: string | null }).access_level !== "premium" ? displayPub.file_url : null);
   const shown = shownPdfRef.current?.id === id && !readingDenied ? shownPdfRef.current : null;
@@ -840,8 +858,18 @@ export default function Publication() {
               isAdmin={false}
             />
 
+            {/* Visiteur non connecté : invitation à se connecter à la place du lecteur */}
+            {!pdfUrl && needsLogin && (
+              <ReadingGate
+                key={id}
+                previewPages={(displayPub as { access_level?: string | null }).access_level === "premium" && premiumEnforced !== false
+                  ? (displayPub as { preview_pages?: number | null }).preview_pages || 10
+                  : null}
+              />
+            )}
+
             {/* Vérification en cours (fiche confirmée par le serveur, droit de lecture) */}
-            {!pdfUrl && !readingDenied && isOnline && (!publicationFresh || readingUrlQuery.isFetching) && (
+            {!pdfUrl && !needsLogin && !readingDenied && isOnline && (authPending || !publicationFresh || readingUrlQuery.isFetching) && (
               <div
                 className="mt-8 rounded-xl border border-border bg-card p-6 flex items-center justify-center gap-2 text-sm text-muted-foreground"
                 id="document-viewer"
@@ -853,7 +881,7 @@ export default function Publication() {
 
             {/* Aperçu gratuit : les premières pages d'un ouvrage réservé aux abonnés */}
             {!pdfUrl && readingDenied && preview && (
-              <div className="mt-8" id="document-viewer">
+              <div className="mt-8 scroll-mt-24" id="document-viewer">
                 <h2 className="font-serif text-xl font-semibold text-foreground mb-2">{t("pub.document")}</h2>
                 <div className="mb-3 rounded-lg border border-amber-500/40 bg-amber-500/5 px-3 py-2 text-sm flex items-start gap-2">
                   <Crown className="h-4 w-4 text-amber-600 mt-0.5 shrink-0" />
@@ -891,8 +919,7 @@ export default function Publication() {
 
             {/* PDF Viewer + Annotations */}
             {pdfUrl && (
-              <div className="mt-8" id="document-viewer" ref={measureViewer}>
-                <ReadingSignupInvite key={id} page={displayedPage} />
+              <div className="mt-8 scroll-mt-24" id="document-viewer" ref={measureViewer}>
                 <h2 className="font-serif text-xl font-semibold text-foreground mb-4">{t("pub.document")}</h2>
                 <div className="grid grid-cols-1 xl:grid-cols-[1fr_320px] gap-4">
                   {/* min-w-0 : une page zoomée défile dans le lecteur au lieu d'élargir la colonne. */}

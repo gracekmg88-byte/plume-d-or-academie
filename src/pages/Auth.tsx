@@ -48,12 +48,14 @@ export default function Auth() {
   const { user } = useAuth();
   const navigate = useNavigate();
 
-  // Après la connexion : retour au livre quitté (s'il y en a un), sinon le profil. Une seule fois.
+  // Après la connexion : retour à la page quittée, au même endroit ; sinon le profil. Une seule fois.
   const leftRef = useRef(false);
   useEffect(() => {
     if (!user || leftRef.current) return;
     leftRef.current = true;
-    navigate(takeReturn() ?? "/profil", { replace: true });
+    const ret = takeReturn();
+    if (ret?.back) navigate(-1);
+    else navigate(ret?.path ?? "/profil", { replace: true, state: ret ? { restoreScroll: true } : null });
   }, [user, navigate]);
 
   // Site : retour de Google après le bouton de secours (jeton dans l'adresse, voir google-gsi.ts).

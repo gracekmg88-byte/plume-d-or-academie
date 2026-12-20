@@ -13,6 +13,8 @@ import { ThemeProvider } from "@/contexts/ThemeContext";
 import { LanguageProvider } from "@/contexts/LanguageContext";
 import { AuthProvider } from "@/hooks/useAuth";
 import { getSavedScrollPosition, saveScrollPosition } from "@/lib/scroll-restoration";
+import { recordVisit } from "@/lib/nav-history";
+import { rememberReturn } from "@/lib/signup-invite";
 import {
   ensureNavigationReady,
   loadAProposPage,
@@ -247,9 +249,15 @@ function ScrollManager({ location }: { location: ReturnType<typeof useLocation> 
         let mutationObserver: MutationObserver | null = null;
         let settleTimeout: number | null = null;
         let hardTimeout: number | null = null;
-        let reachedTarget = false;
+        // La page peut encore bouger juste après le retour (rubrique qui se charge au-dessus) : on garde
+        // la position pendant un instant, sauf si la personne fait défiler elle-même.
+        const inputEvents = ["touchstart", "wheel", "keydown", "mousedown"] as const;
+        const onUserInput = () => cleanup();
+        inputEvents.forEach((e) => window.addEventListener(e, onUserInput, { passive: true, capture: true }));
 
         const cleanup = () => {
+          inputEvents.forEach((e) => window.removeEventListener(e, onUserInput, { capture: true }));
+          cancelled = true;
           if (rafRef.current !== null) {
             window.cancelAnimationFrame(rafRef.current);
             rafRef.current = null;
@@ -282,11 +290,10 @@ function ScrollManager({ location }: { location: ReturnType<typeof useLocation> 
           lastScrollYRef.current = target;
 
           if (maxScroll >= savedY) {
-            reachedTarget = true;
-            if (settleTimeout !== null) window.clearTimeout(settleTimeout);
-            settleTimeout = window.setTimeout(() => {
+            releaseRouteVisualsAfterPaint();
+            settleTimeout ??= window.setTimeout(() => {
               if (!cancelled) cleanup();
-            }, 200);
+            }, 1500);
           }
         };
 
@@ -297,7 +304,7 @@ function ScrollManager({ location }: { location: ReturnType<typeof useLocation> 
         // the next paint, so scrolling immediately inside their callbacks
         // prevents any visible "jump up then down" flash as content grows.
         const scheduleAttempt = () => {
-          if (cancelled || reachedTarget) return;
+          if (cancelled) return;
           attemptScroll();
         };
 
@@ -372,6 +379,16 @@ function ScrollManager({ location }: { location: ReturnType<typeof useLocation> 
     return () => window.removeEventListener("scroll", handleScroll);
   }, [routeId, key]);
 
+  return null;
+}
+
+/** Retient la page actuelle : boutons « Retour » et retour au même endroit après la connexion. */
+function VisitTracker({ location }: { location: ReturnType<typeof useLocation> }) {
+  const path = `${location.pathname}${location.search}${location.hash}`;
+  useLayoutEffect(() => {
+    recordVisit(path);
+    rememberReturn();
+  }, [path, location.key]);
   return null;
 }
 
@@ -454,6 +471,7 @@ function AnimatedRoutes() {
   return (
     <>
       <ScrollManager location={location} />
+      <VisitTracker location={location} />
       <ErrorBoundary resetKey={location.key}>
       <Suspense fallback={<PageLoader />}>
         <Routes>
@@ -523,7 +541,8 @@ const App = () => (
               <Toaster />
               <Sonner />
               <PushNotificationInit />
-              <BrowserRouter>
+              {/* startTransition : la page actuelle reste affichée jusqu'à ce que la suivante soit prête (pas d'écran blanc). */}
+              <BrowserRouter future={{ v7_startTransition: true }}>
                 <NavigationWarmup />
                 <AnimatedRoutes />
                 <WelcomeDialogs />

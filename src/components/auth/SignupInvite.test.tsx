@@ -11,16 +11,16 @@ vi.mock("@/integrations/supabase/client", () => ({
   supabase: { from: (table: string) => ({ insert: async (row: Record<string, unknown>) => { state.rows.push({ table, ...row }); return { error: null }; } }) },
 }));
 
-import { ReadingSignupInvite, SignupInviteHost } from "./SignupInvite";
+import { SignupInviteHost } from "./SignupInvite";
+import { ReadingGate } from "./ReadingGate";
 import { FavoriteButton } from "@/components/publications/FavoriteButton";
 import { LanguageProvider } from "@/contexts/LanguageContext";
-import { finishSignup, isSafeReturnPath, startSignup, takeReturn } from "@/lib/signup-invite";
+import { finishSignup, isSafeReturnPath, rememberReturn, startSignup, takeReturn } from "@/lib/signup-invite";
 
 const wrap = (ui: React.ReactNode) => (
   <QueryClientProvider client={new QueryClient()}><LanguageProvider><MemoryRouter>{ui}</MemoryRouter></LanguageProvider></QueryClientProvider>
 );
 const events = () => state.rows.filter((r) => r.table === "signup_invite_events").map((r) => `${r.source}:${r.event}`);
-const TITLE = "Retrouvez votre page la prochaine fois";
 
 beforeEach(() => {
   Object.assign(state, { user: null, rows: [] });
@@ -29,35 +29,34 @@ beforeEach(() => {
 });
 afterEach(() => { vi.useRealTimers(); window.history.replaceState(null, "", "/"); });
 
-function readPages(pages: number[], wait: number) {
-  const view = render(wrap(<ReadingSignupInvite page={0} />));
-  for (const p of pages) view.rerender(wrap(<ReadingSignupInvite page={p} />));
-  act(() => { vi.advanceTimersByTime(wait); });
-  return view;
-}
+describe("lecture réservée aux personnes connectées", () => {
+  const Gate = ({ pages }: { pages?: number }) => (
+    <Routes>
+      <Route path="/" element={<Link to="/livre">Ouvrir</Link>} />
+      <Route path="/livre" element={<ReadingGate previewPages={pages} />} />
+      <Route path="/auth" element={<p>Connexion</p>} />
+    </Routes>
+  );
 
-describe("invitation pendant la lecture", () => {
-  beforeEach(() => { vi.useFakeTimers(); });
-
-  it("attend 4 pages ET 40 secondes, puis « Plus tard » la fait taire", () => {
-    const v = readPages([1, 2, 3, 4], 30_000);
-    expect(screen.queryByText(TITLE)).toBeNull();
-    act(() => { vi.advanceTimersByTime(11_000); });
-    expect(screen.getByText(TITLE)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Plus tard" }));
-    expect(screen.queryByText(TITLE)).toBeNull();
-    expect(events()).toEqual(["reading:shown", "reading:later"]);
-    v.unmount();
-    readPages([1, 2, 3, 4], 60_000);
-    expect(screen.queryByText(TITLE)).toBeNull();
+  it("document touché sur le site : la fenêtre s'ouvre une fois, puis l'encadré reste", async () => {
+    render(wrap(<Gate />));
+    fireEvent.click(screen.getByText("Ouvrir"));
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog).toHaveTextContent("Connectez-vous pour lire ce document");
+    expect(screen.getAllByText("Google")).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "Voir d'abord la présentation" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    fireEvent.click(screen.getByRole("button", { name: "J'ai déjà un compte" }));
+    expect(screen.getByText("Connexion")).toBeInTheDocument();
+    expect(events()).toEqual(["reading:shown", "reading:email"]);
   });
 
-  it("rien après 3 pages, ni pour une personne connectée", () => {
-    readPages([1, 2, 3], 120_000).unmount();
-    state.user = { id: "u", created_at: "2026-01-01T00:00:00Z" };
-    readPages([1, 2, 3, 4, 5], 120_000);
-    expect(screen.queryByText(TITLE)).toBeNull();
-    expect(events()).toEqual([]);
+  it("arrivée directe (Google, lien partagé) : pas de fenêtre ; ouvrage réservé : pages offertes annoncées", async () => {
+    vi.useFakeTimers();
+    render(<QueryClientProvider client={new QueryClient()}><LanguageProvider><MemoryRouter initialEntries={["/livre"]}><Gate pages={10} /></MemoryRouter></LanguageProvider></QueryClientProvider>);
+    act(() => { vi.advanceTimersByTime(5000); });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByText(/les 10 premières pages/)).toBeInTheDocument();
   });
 });
 
@@ -89,8 +88,15 @@ describe("retour après la connexion", () => {
   it("ramène à la page du livre, une seule fois", () => {
     window.history.replaceState(null, "", "/memoire/x?q=1");
     startSignup("reading", "email", 12);
-    expect(takeReturn()).toBe("/memoire/x?q=1&page=12");
+    expect(takeReturn()).toEqual({ path: "/memoire/x?q=1&page=12", back: false });
     expect(takeReturn()).toBeNull();
+  });
+  it("revient en arrière si la page quittée est juste avant la connexion", () => {
+    window.history.replaceState({ idx: 3 }, "", "/bibliotheque?q=droit");
+    rememberReturn();
+    window.history.replaceState({ idx: 4 }, "", "/auth");
+    rememberReturn(); // la page de connexion n'est jamais retenue
+    expect(takeReturn()).toEqual({ path: "/bibliotheque?q=droit", back: true });
   });
   it("refuse les adresses externes et la page de connexion", () => {
     expect(["//mal.com", "https://mal.com", "/\\mal.com", "/auth?x", "/admin", null].some(isSafeReturnPath)).toBe(false);

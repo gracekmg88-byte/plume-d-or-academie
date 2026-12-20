@@ -547,6 +547,7 @@ export const STATIC_SITEMAP_PAGES: Array<{ path: string; changefreq: string; pri
   { path: "/verification", changefreq: "monthly", priority: "0.4" },
   { path: "/abonnement", changefreq: "monthly", priority: "0.5" },
   { path: "/confidentialite", changefreq: "yearly", priority: "0.3" },
+  { path: "/suppression-compte", changefreq: "yearly", priority: "0.2" },
 ];
 
 function xml(s: string) {

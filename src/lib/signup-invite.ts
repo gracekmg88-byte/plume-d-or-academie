@@ -1,21 +1,20 @@
 import { Capacitor } from "@capacitor/core";
 import { supabase } from "@/integrations/supabase/client";
+import { historyIndex } from "@/lib/nav-history";
 
 /**
- * Invitation à créer un compte : jamais bloquante. « Plus tard » la fait taire plusieurs jours.
+ * Invitation à créer un compte (lecture, favoris, notes).
  * Le compteur n'enregistre aucune donnée personnelle (table signup_invite_events).
  */
 export type InviteSource = "reading" | "favorite" | "note";
 export type InviteEvent = "shown" | "google" | "email" | "later" | "created" | "login";
 
-const LATER_KEY = "kmg-signup-invite-later";
-const LATER_MS = 7 * 24 * 60 * 60 * 1000;
 const RETURN_KEY = "kmg-auth-return";
+const OPEN_READER_KEY = "kmg-open-reader";
 const SOURCE_KEY = "kmg-signup-invite-source";
 const FRESH_MS = 30 * 60 * 1000; // au-delà, la connexion n'a plus de lien avec l'invitation
 export const OPEN_INVITE_EVENT = "kmg:signup-invite";
 
-const local = () => localStorage;
 const session = () => sessionStorage;
 function read(store: () => Storage, key: string): string | null {
   try { return store().getItem(key); } catch { return null; }
@@ -35,11 +34,6 @@ export function logInvite(source: InviteSource, event: InviteEvent) {
   } catch { /* le compteur ne gêne jamais la lecture */ }
 }
 
-export function snoozeReadingInvite() { write(local, LATER_KEY, String(Date.now())); }
-export function readingInviteAllowed(now = Date.now()): boolean {
-  return now - (Number(read(local, LATER_KEY)) || 0) > LATER_MS;
-}
-
 /** Adresse interne seulement : jamais un autre site, jamais la page de connexion elle-même. */
 export function isSafeReturnPath(path: unknown): path is string {
   return typeof path === "string" && /^\/(?![/\\])/.test(path) && !/^\/(auth|admin|reset-password)(\/|\?|#|$)/.test(path);
@@ -52,19 +46,25 @@ function readFresh<T extends { t: number }>(key: string): T | null {
   } catch { return null; }
 }
 
-/** Page du livre à retrouver après la connexion. */
+/**
+ * Page à retrouver après la connexion. Appelée à chaque changement de page (AuthReturnTracker) et,
+ * avec le numéro de page du livre, depuis le lecteur. Les pages de connexion sont ignorées.
+ */
 export function rememberReturn(page?: number) {
   const params = new URLSearchParams(window.location.search);
   if (page && page > 0) params.set("page", String(page));
   const qs = params.toString();
   const path = window.location.pathname + (qs ? `?${qs}` : "");
-  if (isSafeReturnPath(path)) write(session, RETURN_KEY, JSON.stringify({ path, t: Date.now() }));
+  if (isSafeReturnPath(path)) write(session, RETURN_KEY, JSON.stringify({ path, idx: page ? null : historyIndex() }));
 }
 /** Lue une seule fois. */
-export function takeReturn(): string | null {
-  const v = readFresh<{ path: string; t: number }>(RETURN_KEY);
+export function takeReturn(): { path: string; back: boolean } | null {
+  let v: { path?: unknown; idx?: number | null } | null = null;
+  try { v = JSON.parse(read(session, RETURN_KEY) || "null"); } catch { /* illisible */ }
   write(session, RETURN_KEY, null);
-  return v && isSafeReturnPath(v.path) ? v.path : null;
+  if (!v || !isSafeReturnPath(v.path)) return null;
+  // La page quittée est juste derrière dans l'historique : un vrai retour garde aussi la position.
+  return { path: v.path, back: typeof v.idx === "number" && historyIndex() === v.idx + 1 };
 }
 
 /** La personne a choisi de s'inscrire depuis l'invitation : le résultat sera compté à la connexion. */
@@ -72,6 +72,14 @@ export function startSignup(source: InviteSource, how: "google" | "email", page?
   logInvite(source, how);
   write(session, SOURCE_KEY, JSON.stringify({ source, t: Date.now() }));
   rememberReturn(page);
+  if (source === "reading") write(session, OPEN_READER_KEY, window.location.pathname);
+}
+
+/** Connexion demandée pour lire ce document : la page doit s'ouvrir directement sur le lecteur (une fois). */
+export function takeOpenReader(): boolean {
+  if (read(session, OPEN_READER_KEY) !== window.location.pathname) return false;
+  write(session, OPEN_READER_KEY, null);
+  return true;
 }
 
 /** Après la connexion : nouveau compte ou compte existant ? null si l'invitation n'y est pour rien. */

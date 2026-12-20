@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import { useSubmitContactMessage } from "@/hooks/useContactMessages";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { SEO } from "@/components/seo/SEO";
+import { KMG_WHATSAPP_URL } from "@/lib/author-messages";
 import heroContactImage from "@/assets/hero-contact.webp";
 
 export default function Contact() {
@@ -19,7 +20,7 @@ export default function Contact() {
   const submitMessage = useSubmitContactMessage();
 
   const contactInfo = [
-    { icon: Phone, labelKey: "contact.phone" as const, value: "+243 998 102 000", href: "tel:+243998102000" },
+    { icon: Phone, labelKey: "contact.phone" as const, value: "+243 998 102 000", href: KMG_WHATSAPP_URL, hint: t("contact.whatsappHint") },
     { icon: Mail, labelKey: "contact.email" as const, value: "kmgmultiservices98@gmail.com", href: "mailto:kmgmultiservices98@gmail.com" },
     { icon: Clock, labelKey: "contact.hours" as const, value: t("contact.hoursValue"), href: null as string | null },
   ];
@@ -77,12 +78,13 @@ export default function Contact() {
                       </div>
                       <div>
                         <div className="text-sm text-muted-foreground mb-1">{t(info.labelKey)}</div>
-                        <div className="font-medium text-foreground">{info.value}</div>
+                        <div className="font-medium text-foreground break-words">{info.value}</div>
+                        {"hint" in info && <div className="mt-0.5 text-sm text-primary">{info.hint}</div>}
                       </div>
                     </div>
                   );
                   return info.href ? (
-                    <a key={info.labelKey} href={info.href} className="block">{content}</a>
+                    <a key={info.labelKey} href={info.href} className="block" {...(info.href.startsWith("https") ? { target: "_blank", rel: "noopener noreferrer" } : {})}>{content}</a>
                   ) : (
                     <div key={info.labelKey}>{content}</div>
                   );

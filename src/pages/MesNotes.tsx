@@ -1,6 +1,7 @@
+import { BackLink } from "@/components/layout/BackLink";
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowLeft, Bookmark, Copy, Download, Loader2, Search, StickyNote, Trash2 } from "lucide-react";
+import { Bookmark, Copy, Download, Loader2, Search, StickyNote, Trash2 } from "lucide-react";
 import { Layout } from "@/components/layout/Layout";
 import { SEO } from "@/components/seo/SEO";
 import { Button } from "@/components/ui/button";
@@ -114,10 +115,7 @@ export default function MesNotes() {
       />
       <div className="container py-10">
         <div className="max-w-3xl mx-auto space-y-6">
-          <Link to="/profil" className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
-            <ArrowLeft className="h-4 w-4" />
-            {t("mynotes.back")}
-          </Link>
+          <BackLink to="/profil" className="text-sm">{t("mynotes.back")}</BackLink>
 
           <div>
             <h1 className="font-serif text-2xl md:text-3xl font-bold text-foreground flex items-center gap-2">

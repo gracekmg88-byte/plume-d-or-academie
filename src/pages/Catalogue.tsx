@@ -1,4 +1,4 @@
-// Index du catalogue : parcourir la bibliothèque comme dans une grande bibliothèque — par discipline
+// Index du catalogue : explorer toute la bibliothèque par discipline
 // (classification de Dewey), année, langue, établissement, mot-clé et auteur. Chaque entrée mène à
 // la bibliothèque filtrée. Même contenu, sans JavaScript, pour les moteurs (src/seo/staticPages.ts).
 import { useMemo } from "react";

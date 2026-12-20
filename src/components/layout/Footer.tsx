@@ -1,3 +1,4 @@
+import { KMG_WHATSAPP_URL } from "@/lib/author-messages";
 import { Link } from "react-router-dom";
 import { Feather, Mail, Phone } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -53,7 +54,7 @@ export function Footer() {
             <ul className="space-y-3 text-sm opacity-80">
               <li className="flex items-center gap-2">
                 <Phone className="h-4 w-4 text-primary" />
-                <a href="tel:+243998102000" className="hover:text-primary transition-colors">+243 998 102 000</a>
+                <a href={KMG_WHATSAPP_URL} target="_blank" rel="noopener noreferrer" className="hover:text-primary transition-colors">+243 998 102 000</a>
               </li>
               <li className="flex items-center gap-2">
                 <Mail className="h-4 w-4 text-primary" />

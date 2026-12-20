@@ -1,3 +1,4 @@
+import { BackLink } from "@/components/layout/BackLink";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { GraduationCap, ArrowLeft, ArrowRight, CheckCircle } from "lucide-react";
@@ -233,13 +234,7 @@ export default function DepotMemoire() {
     <Layout>
       {DEPOT_SEO}
       <div className="container py-8 md:py-12 max-w-2xl mx-auto">
-        <Link
-          to="/bibliotheque"
-          className="inline-flex items-center gap-2 text-muted-foreground hover:text-foreground transition-colors mb-8"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          Retour
-        </Link>
+        <BackLink to="/bibliotheque" anyPrevious className="mb-8">Retour</BackLink>
 
         <div className="mb-6">
           <h1 className="font-serif text-3xl font-bold text-foreground flex items-center gap-3">

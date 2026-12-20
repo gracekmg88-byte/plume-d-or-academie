@@ -1,8 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
-import { BookmarkCheck, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -10,13 +8,16 @@ import { GoogleSignInButton } from "@/components/auth/GoogleSignInButton";
 import { useAuth } from "@/hooks/useAuth";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { supabase } from "@/integrations/supabase/client";
-import { isSearchBot } from "@/lib/is-bot";
 import {
-  finishSignup, logInvite, OPEN_INVITE_EVENT, readingInviteAllowed, snoozeReadingInvite, startSignup, type InviteSource,
+  finishSignup, logInvite, OPEN_INVITE_EVENT, startSignup, type InviteSource,
 } from "@/lib/signup-invite";
 
 /** Google en premier (une seule touche), puis e-mail. */
-function SignupChoices({ source, page, onLeave }: { source: InviteSource; page?: number; onLeave: () => void }) {
+export function SignupChoices({ source, page, onLeave, withLogin }: {
+  source: InviteSource; page?: number; onLeave?: () => void;
+  /** Ajoute « J'ai déjà un compte ». */
+  withLogin?: boolean;
+}) {
   const { t } = useLanguage();
   const navigate = useNavigate();
   const [error, setError] = useState("");
@@ -40,6 +41,12 @@ function SignupChoices({ source, page, onLeave }: { source: InviteSource; page?:
     return () => window.removeEventListener("blur", onBlur);
   }, []);
 
+  const goToAuth = (to: string) => {
+    startSignup(source, "email", page);
+    onLeave?.();
+    navigate(to);
+  };
+
   return (
     <div className="space-y-2">
       {error && <p className="text-sm text-destructive" role="alert">{error}</p>}
@@ -48,91 +55,18 @@ function SignupChoices({ source, page, onLeave }: { source: InviteSource; page?:
       </div>
       <Button
         type="button"
-        variant="ghost"
+        variant={withLogin ? "outline" : "ghost"}
         className="w-full"
-        onClick={() => {
-          startSignup(source, "email", page);
-          onLeave();
-          navigate("/auth?mode=inscription");
-        }}
+        onClick={() => goToAuth("/auth?mode=inscription")}
       >
         {t("invite.email")}
       </Button>
+      {withLogin && (
+        <Button type="button" variant="link" className="w-full" onClick={() => goToAuth("/auth")}>
+          {t("gate.login")}
+        </Button>
+      )}
     </div>
-  );
-}
-
-const READ_PAGES = 4;
-const READ_MS = 40_000;
-
-/** Petit message pendant la lecture : après quelques pages, jamais bloquant. */
-export function ReadingSignupInvite({ page }: { page: number }) {
-  const { user, authReady } = useAuth();
-  const { t } = useLanguage();
-  const [bot] = useState(() => isSearchBot());
-  const [open, setOpen] = useState(false);
-  const pages = useRef(new Set<number>());
-  const startedAt = useRef(0);
-  const done = useRef(false);
-  const [fullscreenEl, setFullscreenEl] = useState<Element | null>(() => document.fullscreenElement ?? null);
-  const eligible = authReady && !user && !bot;
-
-  useEffect(() => {
-    const onChange = () => setFullscreenEl(document.fullscreenElement);
-    document.addEventListener("fullscreenchange", onChange);
-    return () => document.removeEventListener("fullscreenchange", onChange);
-  }, []);
-
-  useEffect(() => {
-    if (!eligible || page <= 0 || done.current) return;
-    if (!startedAt.current) startedAt.current = Date.now();
-    pages.current.add(page);
-    if (pages.current.size < READ_PAGES) return;
-    const timer = window.setTimeout(() => {
-      // Autre fenêtre ouverte, ou page en arrière-plan : on attendra la page suivante.
-      if (done.current || document.visibilityState !== "visible" || document.querySelector('[role="dialog"]')) return;
-      done.current = true;
-      if (!readingInviteAllowed()) return;
-      logInvite("reading", "shown");
-      setOpen(true);
-    }, Math.max(0, READ_MS - (Date.now() - startedAt.current)));
-    return () => window.clearTimeout(timer);
-  }, [page, eligible]);
-
-  if (!open || user) return null;
-
-  return createPortal(
-    <section
-      role="region"
-      aria-label={t("invite.readingTitle")}
-      className="fixed inset-x-0 bottom-0 z-[110] p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] animate-in slide-in-from-bottom-4 fade-in duration-300 pointer-events-none"
-    >
-      <div className="pointer-events-auto mx-auto max-w-md rounded-2xl border border-border bg-card shadow-2xl p-4">
-        <div className="mb-3 flex items-start gap-3">
-          <BookmarkCheck className="mt-0.5 h-5 w-5 shrink-0 text-primary" aria-hidden />
-          <div className="min-w-0 flex-1">
-            <p className="font-serif font-semibold text-foreground">{t("invite.readingTitle")}</p>
-            <p className="text-sm text-muted-foreground">{t("invite.readingText")}</p>
-          </div>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="-mr-2 -mt-1 h-8 shrink-0 gap-1 px-2"
-            onClick={() => {
-              snoozeReadingInvite();
-              logInvite("reading", "later");
-              setOpen(false);
-            }}
-          >
-            <X className="h-4 w-4" aria-hidden />
-            {t("invite.later")}
-          </Button>
-        </div>
-        <SignupChoices source="reading" page={page} onLeave={() => setOpen(false)} />
-      </div>
-    </section>,
-    fullscreenEl ?? document.body,
   );
 }
 

@@ -1,6 +1,7 @@
 import { Shield, Lock, UserCheck, Database, Mail, AlertTriangle, Cookie, Globe } from "lucide-react";
 import { Layout } from "@/components/layout/Layout";
 import { SEO } from "@/components/seo/SEO";
+import heroImage from "@/assets/hero-bibliotheque.webp";
 
 export default function Confidentialite() {
   const sections = [
@@ -147,8 +148,12 @@ export default function Confidentialite() {
       />
 
       {/* Bandeau bleu nuit plein + texte clair, comme Contact / À propos (l'ancien dégradé vers le blanc rendait le texte foncé illisible). */}
-      <section className="bg-gradient-to-r from-secondary via-secondary/95 to-secondary/90 py-12 md:py-16">
-        <div className="container max-w-4xl">
+      <section className="relative overflow-hidden py-12 md:py-16">
+        <div className="absolute inset-0">
+          <img src={heroImage} alt="" className="h-full w-full object-cover" loading="eager" decoding="sync" />
+          <div className="absolute inset-0 bg-gradient-to-r from-secondary via-secondary/95 to-secondary/80" />
+        </div>
+        <div className="relative container max-w-4xl">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/15 text-primary text-sm font-medium mb-4">
             <Shield className="h-4 w-4" />
             Confiance & confidentialité

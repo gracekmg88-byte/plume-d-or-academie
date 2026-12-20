@@ -21,7 +21,10 @@ export function saveScrollPosition(entryKey?: string, pathname?: string, y = win
     sessionStorage.setItem(`${PATH_SCROLL_PREFIX}${pathname}`, value);
   }
 
-  if (typeof window.history.replaceState === "function") {
+  // Seulement sur l'étape d'historique concernée : en arrivant sur une page, on enregistre la position
+  // de la page QUITTÉE ; l'écrire sur la page d'arrivée faisait revenir au mauvais endroit.
+  const isCurrentEntry = !entryKey || entryKey === (getCurrentHistoryEntryKey() ?? "default");
+  if (isCurrentEntry && typeof window.history.replaceState === "function") {
     const currentState = window.history.state ?? {};
     window.history.replaceState({ ...currentState, __scrollY: Number(value) }, "", window.location.href);
   }
@@ -32,12 +35,7 @@ export function getSavedScrollPosition(entryKey?: string, pathname?: string) {
   const fromHistory = typeof historyState?.__scrollY === "number" ? historyState.__scrollY : null;
   if (entryKey) {
     const byEntry = sessionStorage.getItem(`${ENTRY_SCROLL_PREFIX}${entryKey}`);
-    if (byEntry) {
-      const entryValue = Number.parseInt(byEntry, 10) || 0;
-      if (entryValue > 0 || fromHistory === null) {
-        return entryValue;
-      }
-    }
+    if (byEntry) return Number.parseInt(byEntry, 10) || 0;
   }
 
   if (pathname) {

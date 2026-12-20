@@ -1,12 +1,13 @@
 // Page de paiement Premium : choix de la formule, récapitulatif clair (montant, durée, dates de
 // la nouvelle période) et confirmation. Le Premium n'est JAMAIS activé par cette page : il l'est
 // uniquement par le serveur, après vérification du paiement auprès de Google Play ou d'OPT Gateway.
+import { BackLink } from "@/components/layout/BackLink";
 import { useMemo, useState } from "react";
 import { Capacitor } from "@capacitor/core";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { addDays, format } from "date-fns";
 import { fr } from "date-fns/locale";
-import { ArrowLeft, Check, CreditCard, Crown, Loader2, Lock, ShieldCheck, Smartphone } from "lucide-react";
+import { Check, CreditCard, Crown, Loader2, Lock, ShieldCheck, Smartphone } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Layout } from "@/components/layout/Layout";
 import { SEO } from "@/components/seo/SEO";
@@ -120,9 +121,7 @@ export default function AbonnementPaiement() {
     <Layout>
       <SEO title="Paiement Premium" description="Renouvellement de l'abonnement Premium" path="/abonnement/payer" noindex />
       <div className="container max-w-2xl py-8 md:py-12 space-y-6">
-        <Link to="/profil#abonnement" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
-          <ArrowLeft className="h-4 w-4" /> Retour à mon abonnement
-        </Link>
+        <BackLink to="/profil#abonnement" className="text-sm">Retour à mon abonnement</BackLink>
         <h1 className="font-serif text-2xl md:text-3xl font-bold flex items-center gap-2"><Crown className="h-7 w-7 text-amber-500" /> Abonnement Premium</h1>
 
         {playDone ? (

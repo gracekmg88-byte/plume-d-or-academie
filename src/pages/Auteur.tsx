@@ -1,6 +1,7 @@
+import { BackLink } from "@/components/layout/BackLink";
 import { useMemo } from "react";
 import { useParams, Link, Navigate } from "react-router-dom";
-import { ArrowLeft, User } from "lucide-react";
+import { User } from "lucide-react";
 import { Layout } from "@/components/layout/Layout";
 import { Button } from "@/components/ui/button";
 import { SEO } from "@/components/seo/SEO";
@@ -53,13 +54,7 @@ export default function Auteur() {
           ]}
         />
 
-        <Link
-          to="/bibliotheque"
-          className="inline-flex items-center gap-2 text-muted-foreground hover:text-foreground transition-colors mb-6"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          Retour à la bibliothèque
-        </Link>
+        <BackLink to="/bibliotheque" className="mb-6">Retour à la bibliothèque</BackLink>
 
         <header className="mb-10">
           <div className="flex flex-col sm:flex-row sm:items-center gap-4 mb-4">

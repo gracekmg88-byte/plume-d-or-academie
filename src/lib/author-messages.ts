@@ -69,6 +69,9 @@ export function robotRemarksMessage(w: Omit<Work, "name"> & { checks: ReviewChec
   ].join("\n");
 }
 
+/** WhatsApp de KMG Bibliothèque (page Contact, pied de page). */
+export const KMG_WHATSAPP_URL = `https://wa.me/243998102000?text=${encodeURIComponent("Bonjour KMG Bibliothèque, ")}`;
+
 /** Numéro d'un auteur de RDC écrit sans 0 ni indicatif (« 825932544 ») ou sans « + » (« 243825932544 ») : complété. */
 export function authorPhone(phone: string | null | undefined, country: string | null | undefined): string | null {
   const raw = (phone ?? "").trim();

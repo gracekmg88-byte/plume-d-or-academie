@@ -26,6 +26,9 @@ export const loadGuideArticlePage = () => import("@/pages/GuideArticle");
 export const loadCataloguePage = () => import("@/pages/Catalogue");
 export const loadAdminAuthorProgramPage = () => import("@/pages/admin/AdminAuthorProgram");
 
+export const loadConfidentialitePage = () => import("@/pages/Confidentialite");
+export const loadMesNotesPage = () => import("@/pages/MesNotes");
+export const loadAbonnementPaiementPage = () => import("@/pages/AbonnementPaiement");
 export const loadNotFoundPage = () => import("@/pages/NotFound");
 export const loadAdminCertificatesPage = () => import("@/pages/admin/AdminCertificates");
 export const loadAdminAuthorsPage = () => import("@/pages/admin/AdminAuthors");
@@ -71,6 +74,13 @@ export function preloadCommonRoutes() {
     loadVerifyHomePage(),
     loadVerifyCertificatePage(),
     loadCatalogDiagnosticPage(),
+    loadCataloguePage(),
+    loadGuideAuteurPage(),
+    loadGuideArticlePage(),
+    loadEspaceAuteurPage(),
+    loadConfidentialitePage(),
+    loadMesNotesPage(),
+    loadAbonnementPaiementPage(),
   ]);
 }
 
@@ -95,8 +105,11 @@ const PREFIX_LOADERS: Array<[string, () => Promise<unknown>]> = [
   ["/contact", loadContactPage],
   ["/auth", loadAuthPage],
   ["/reset-password", loadResetPasswordPage],
+  ["/profil/notes", loadMesNotesPage],
   ["/profil", loadProfilPage],
+  ["/abonnement/payer", loadAbonnementPaiementPage],
   ["/abonnement", loadAbonnementPage],
+  ["/confidentialite", loadConfidentialitePage],
   ["/admin/dashboard", loadAdminDashboardPage],
   ["/admin/messages", loadAdminMessagesPage],
   ["/admin/settings", loadAdminSettingsPage],

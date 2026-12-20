@@ -1,5 +1,6 @@
+import { BackLink } from "@/components/layout/BackLink";
 import { useParams, Link } from "react-router-dom";
-import { ShieldCheck, ShieldX, Download, ArrowLeft, Calendar, User, Tag, Hash, ExternalLink } from "lucide-react";
+import { ShieldCheck, ShieldX, Download, Calendar, User, Tag, Hash, ExternalLink } from "lucide-react";
 import { Layout } from "@/components/layout/Layout";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -21,13 +22,7 @@ export default function VerifyCertificate() {
         noindex
       />
       <div className="container max-w-3xl py-10 md:py-16">
-        <Link
-          to="/"
-          className="inline-flex items-center gap-2 text-muted-foreground hover:text-foreground transition-colors mb-8"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          Retour à l'accueil
-        </Link>
+        <BackLink to="/" className="mb-8">Retour à l'accueil</BackLink>
 
         {isLoading ? (
           <div className="animate-pulse space-y-4">

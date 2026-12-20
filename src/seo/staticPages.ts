@@ -50,7 +50,7 @@ export const STATIC_PAGES: Record<string, StaticDef> = {
     ...CATALOG_PAGE,
     h1: "Index du catalogue",
     paragraphs: [
-      "Parcourez la bibliothèque comme dans une grande bibliothèque : par discipline (classification décimale de Dewey), par année, par langue, par établissement, par mot-clé ou par auteur.",
+      "Explorez toute la richesse de KMG Bibliothèque : par discipline (classification décimale de Dewey), par année, par langue, par établissement, par mot-clé ou par auteur.",
     ],
     list: "index",
     schemaType: "CollectionPage",
