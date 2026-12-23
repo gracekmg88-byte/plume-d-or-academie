@@ -251,7 +251,7 @@ function circleText(page: any, text: string, cx: number, cy: number, radius: num
   }
 }
 /** Sceau doré dentelé avec rubans. */
-function drawSeal(page: any, cx: number, cy: number, f: Fonts, accent: any, year: string) {
+function drawSeal(page: any, cx: number, cy: number, f: Fonts, accent: any, year: string, label = "CERTIFIÉ") {
   // Rubans (derrière le sceau)
   const ribbon = (dir: number) => {
     const d = `M${dir * 6} 0 L${dir * 26} 44 L${dir * 19} 38 L${dir * 12} 47 L${dir * -6} 8 Z`;
@@ -288,7 +288,7 @@ function drawSeal(page: any, cx: number, cy: number, f: Fonts, accent: any, year
   diamond(page, cx + 31, cy, 1.6, C.navy);
   star(page, cx, cy + 9, 5, 2.1, C.navy);
   drawSpaced(page, year, cx, cy - 3.5, 10, f.cinzelBold, C.navy, 0.6);
-  drawSpaced(page, "CERTIFIÉ", cx, cy - 12.5, 4.6, f.cinzelBold, C.navy, 0.8);
+  drawSpaced(page, label, cx, cy - 12.5, 4.6, f.cinzelBold, C.navy, 0.8);
 }
 
 // ─── Construction ──────────────────────────────────────────────────────────
@@ -440,6 +440,210 @@ export async function buildCertificatePdf(opts: CertificatePdfInput): Promise<Ui
   let line = "";
   while (f.cinzel.widthOfTextAtSize(line + micro, 3) < W - 100) line += micro;
   drawSpaced(page, line.trim(), cx, 49, 3, f.cinzel, C.gold);
+
+  return await doc.save();
+}
+
+// ─── Attestation du Comité d'encadrement scientifique et éditorial (articles) ─────────────
+export interface CommitteeMember { honorific: string; full_name: string; role: string; affiliation: string }
+export interface CommitteePdfInput {
+  title: string;
+  author: string;
+  category: string;
+  publicationDate: string;
+  certificateNumber: string;
+  publicationNumber: string;
+  verificationUrl: string;
+  qrBytes: Uint8Array;
+  members: CommitteeMember[];
+  issuedAt?: string;
+}
+
+export const COMMITTEE_STATEMENT =
+  "Le présent comité atteste que l'article ci-dessus a fait l'objet d'un encadrement scientifique " +
+  "et éditorial avant sa publication dans KMG Bibliothèque.";
+
+/** Nom tel qu'imprimé : « Prof. Jean Mukendi ». */
+export function memberDisplayName(m: CommitteeMember): string {
+  return [m.honorific, m.full_name].map((x) => (x ?? "").trim()).filter(Boolean).join(" ");
+}
+
+export async function buildCommitteePdf(opts: CommitteePdfInput): Promise<Uint8Array> {
+  if (!opts.members.length) throw new Error("Aucun membre du comité sélectionné");
+  if (opts.members.length > 12) throw new Error("12 membres au maximum sur l'attestation");
+  const doc = await PDFDocument.create();
+  doc.registerFontkit(fontkit);
+  const keys = Object.keys(FONT_URLS) as FontKey[];
+  const bytes = await Promise.all(keys.map(fetchFont));
+  const f = {} as Fonts;
+  for (let i = 0; i < keys.length; i++) f[keys[i]] = await doc.embedFont(bytes[i], { subset: true });
+  const qrImg = await doc.embedPng(opts.qrBytes);
+  const sigImg = await doc.embedPng(b64ToBytes(SIGNATURE_PNG_B64));
+  const logoImg = await doc.embedJpg(b64ToBytes(LOGO_JPG_B64));
+  const accent = accentFor(pickTemplate(opts.category));
+  const issuedAt = opts.issuedAt ?? new Date().toISOString();
+
+  doc.setTitle(`Comité d'encadrement scientifique et éditorial — ${opts.certificateNumber}`);
+  doc.setAuthor("KMG Bibliothèque — Direction générale");
+  doc.setSubject(`${opts.title} — ${opts.author}`);
+  doc.setKeywords([opts.certificateNumber, opts.publicationNumber, "KMG Bibliothèque", "comité d'encadrement"]);
+  doc.setCreator("KMG Bibliothèque");
+  doc.setProducer("KMG Bibliothèque — Registre officiel des publications");
+  doc.setCreationDate(new Date(issuedAt));
+
+  const page = doc.addPage([595, 842]);
+  const { width: W, height: H } = page.getSize();
+  const cx = W / 2;
+
+  // Papier, rosace, cadres (mêmes ornements que le certificat, en portrait)
+  page.drawRectangle({ x: 0, y: 0, width: W, height: H, color: C.paper });
+  drawRosette(page, cx, 430, H);
+  page.drawRectangle({ x: 16, y: 16, width: W - 32, height: H - 32, borderColor: C.navy, borderWidth: 1.8 });
+  page.drawRectangle({ x: 20, y: 20, width: W - 40, height: H - 40, borderColor: C.gold, borderWidth: 0.5 });
+  drawWaveBand(page, 31, 31, W - 31, H - 31, H);
+  page.drawRectangle({ x: 41, y: 41, width: W - 82, height: H - 82, borderColor: C.gold, borderWidth: 0.9 });
+  page.drawRectangle({ x: 44.5, y: 44.5, width: W - 89, height: H - 89, borderColor: C.navy, borderWidth: 0.4 });
+  for (const [x, y] of [[31, 31], [W - 31, 31], [31, H - 31], [W - 31, H - 31]]) drawCornerBlock(page, x, y);
+
+  // En-tête
+  page.drawCircle({ x: cx, y: 768, size: 25.5, color: C.paper, borderColor: C.gold, borderWidth: 1.3 });
+  page.drawImage(logoImg, { x: cx - 23, y: 745, width: 46, height: 46 });
+  page.drawCircle({ x: cx, y: 768, size: 23.2, borderColor: C.gold, borderWidth: 0.8 });
+  page.drawCircle({ x: cx, y: 768, size: 28.5, borderColor: C.goldPale, borderWidth: 0.4 });
+  drawSpaced(page, "KMG BIBLIOTHÈQUE", cx, 722, 17, f.cinzelBold, C.navy, 2.6);
+  drawSpaced(page, "BIBLIOTHÈQUE NUMÉRIQUE ACADÉMIQUE  ·  DIRECTION GÉNÉRALE", cx, 709, 6, f.cinzel, C.goldDark, 1.3);
+  ornamentRule(page, cx, 698, 130);
+
+  // Titre du document
+  drawSpaced(page, "COMITÉ D'ENCADREMENT", cx, 668, 20, f.cinzelBold, C.navy, 1.8);
+  drawSpaced(page, "SCIENTIFIQUE ET ÉDITORIAL", cx, 645, 20, f.cinzelBold, C.navy, 1.8);
+  drawSpaced(page, "Attestation d'encadrement  ·  Scientific and Editorial Supervisory Committee", cx, 628, 9.5, f.garamondIt, C.muted);
+
+  // Nature, titre de l'article, auteur
+  let y = 604;
+  const nature = natureLabel(opts.category).toUpperCase();
+  const nw = spacedWidth(nature, f.cinzelBold, 7.4, 1.5);
+  page.drawLine({ start: { x: cx - nw / 2 - 36, y: y + 2.5 }, end: { x: cx - nw / 2 - 9, y: y + 2.5 }, color: accent, thickness: 0.6 });
+  page.drawLine({ start: { x: cx + nw / 2 + 9, y: y + 2.5 }, end: { x: cx + nw / 2 + 36, y: y + 2.5 }, color: accent, thickness: 0.6 });
+  drawSpaced(page, nature, cx, y, 7.4, f.cinzelBold, accent, 1.5);
+  y -= 24;
+  const t = prepare(opts.title, f.title, f.fallback);
+  const tFit = fitLines(t.text, t.font, t.font === f.title ? 17 : 13, t.font === f.title ? 11.5 : 10, 450, 3);
+  tFit.lines.forEach((line, i) => {
+    drawSpaced(page, line, cx, y, tFit.size, t.font, C.navy);
+    if (i < tFit.lines.length - 1) y -= tFit.size * 1.15;
+  });
+  y -= 19;
+  const a = prepare(opts.author, f.titleIt, f.fallback);
+  const aFit = fitLines(a.text, a.font, a.font === f.titleIt ? 13.5 : 11, 9, 400, 1);
+  const par = "par ";
+  const pw = f.garamondIt.widthOfTextAtSize(par, 10.5), aw = a.font.widthOfTextAtSize(aFit.lines[0], aFit.size);
+  page.drawText(par, { x: cx - (pw + aw) / 2, y, size: 10.5, font: f.garamondIt, color: C.muted });
+  page.drawText(aFit.lines[0], { x: cx - (pw + aw) / 2 + pw, y, size: aFit.size, font: a.font, color: C.ink });
+
+  // Notice (3 cases)
+  y -= 44;
+  const nx0 = 80, nx1 = W - 80, nh = 32, cellW = (nx1 - nx0) / 3;
+  page.drawRectangle({ x: nx0, y, width: nx1 - nx0, height: nh, color: C.white, opacity: 0.55 });
+  for (const [yy, col, th] of [[y + nh, C.gold, 0.9], [y + nh - 2.2, C.goldPale, 0.35], [y, C.gold, 0.9], [y + 2.2, C.goldPale, 0.35]] as const) {
+    page.drawLine({ start: { x: nx0, y: yy }, end: { x: nx1, y: yy }, color: col, thickness: th });
+  }
+  const cells: [string, string][] = [
+    ["N° DE CERTIFICAT", opts.certificateNumber],
+    ["N° DE PUBLICATION", opts.publicationNumber],
+    ["DATE DE PUBLICATION", fmtLong(opts.publicationDate)],
+  ];
+  cells.forEach(([label, value], i) => {
+    const ccx = nx0 + cellW * i + cellW / 2;
+    if (i) page.drawLine({ start: { x: nx0 + cellW * i, y: y + 7 }, end: { x: nx0 + cellW * i, y: y + nh - 7 }, color: C.goldPale, thickness: 0.5 });
+    drawSpaced(page, label, ccx, y + 20.5, 5.6, f.cinzelBold, C.goldDark, 1);
+    const v = prepare(value, f.garamond, f.fallback);
+    const vs = Math.min(11, (cellW - 14) / Math.max(1, v.font.widthOfTextAtSize(v.text, 1)));
+    drawSpaced(page, v.text, ccx, y + 7.5, vs, v.font, C.navy);
+  });
+
+  // Formule d'attestation
+  y -= 24;
+  for (const line of wrap(COMMITTEE_STATEMENT, f.garamondIt, 11, 440)) {
+    drawSpaced(page, line, cx, y, 11, f.garamondIt, C.ink);
+    y -= 14;
+  }
+
+  // Tableau des membres
+  y -= 10;
+  drawSpaced(page, "MEMBRES DU COMITÉ", cx, y, 8.5, f.cinzelBold, C.navy, 2);
+  y -= 10;
+  const tx0 = 66, tx1 = W - 66;
+  const cols = [
+    { label: "NOM", x: tx0 + 6, w: 178 },
+    { label: "QUALITÉ", x: tx0 + 190, w: 92 },
+    { label: "ÉTABLISSEMENT / SPÉCIALITÉ", x: tx0 + 288, w: tx1 - (tx0 + 288) - 6 },
+  ];
+  const zoneBottom = 222;
+  const rowsFor = (size: number) => opts.members.map((m) => {
+    const name = prepare(memberDisplayName(m), f.garamond, f.fallback);
+    const role = prepare(m.role || "Membre", f.garamondIt, f.fallback);
+    const aff = prepare(m.affiliation || "—", f.garamond, f.fallback);
+    const cellsTxt = [
+      { ...name, lines: wrap(name.text, name.font, size, cols[0].w).slice(0, 2) },
+      { ...role, lines: wrap(role.text, role.font, size, cols[1].w).slice(0, 2) },
+      { ...aff, lines: wrap(aff.text, aff.font, size - 0.5, cols[2].w).slice(0, 2) },
+    ];
+    const n = Math.max(...cellsTxt.map((c) => c.lines.length));
+    return { cellsTxt, h: size * 0.85 + n * size * 1.2 };
+  });
+  let size = 10.5, rows = rowsFor(size);
+  const headH = 16;
+  while (size > 6.5 && headH + rows.reduce((s, r) => s + r.h, 0) > y - zoneBottom) { size -= 0.25; rows = rowsFor(size); }
+  if (headH + rows.reduce((s, r) => s + r.h, 0) > y - zoneBottom + 2) {
+    throw new Error("Trop de membres pour une seule page : retirez-en quelques-uns ou raccourcissez les établissements");
+  }
+  // En-tête du tableau
+  page.drawRectangle({ x: tx0, y: y - headH, width: tx1 - tx0, height: headH, color: C.navy });
+  cols.forEach((c) => page.drawText(c.label, { x: c.x, y: y - headH + 5.2, size: 5.8, font: f.cinzelBold, color: C.white }));
+  y -= headH;
+  rows.forEach((r, i) => {
+    if (i % 2 === 0) page.drawRectangle({ x: tx0, y: y - r.h, width: tx1 - tx0, height: r.h, color: C.white, opacity: 0.6 });
+    r.cellsTxt.forEach((c, k) => {
+      const s = k === 2 ? size - 0.5 : size;
+      c.lines.forEach((line, li) => {
+        page.drawText(line, { x: cols[k].x, y: y - size * 0.42 - s * 0.95 - li * s * 1.2, size: s, font: c.font, color: k === 0 ? C.navy : C.ink });
+      });
+    });
+    y -= r.h;
+    page.drawLine({ start: { x: tx0, y }, end: { x: tx1, y }, color: C.goldPale, thickness: 0.5 });
+  });
+  page.drawLine({ start: { x: tx0, y }, end: { x: tx1, y }, color: C.gold, thickness: 0.9 });
+
+  // Signature (gauche), sceau (centre), QR (droite)
+  const sx = 150;
+  drawSpaced(page, `Fait à Kinshasa, le ${fmtLong(issuedAt)}`, sx, 196, 9, f.garamondIt, C.muted);
+  const sigW = 112, sigH = (sigImg.height / sigImg.width) * sigW;
+  page.drawImage(sigImg, { x: sx - sigW / 2 + 6, y: 120, width: sigW, height: sigH });
+  page.drawLine({ start: { x: sx - 80, y: 124 }, end: { x: sx + 80, y: 124 }, color: C.navy, thickness: 0.5 });
+  drawSpaced(page, "GRÂCE KOT MUNON", sx, 111, 8.5, f.cinzelBold, C.navy, 1.3);
+  drawSpaced(page, "Directeur général de KMG Bibliothèque", sx, 99, 9, f.garamondIt, C.ink);
+
+  drawSeal(page, cx + 8, 150, f, accent, new Date(issuedAt).getFullYear().toString(), "ENCADRÉ");
+
+  const qx = W - 132, qs = 70;
+  page.drawRectangle({ x: qx - qs / 2 - 5, y: 115, width: qs + 10, height: qs + 10, color: C.white, borderColor: C.gold, borderWidth: 0.9 });
+  page.drawRectangle({ x: qx - qs / 2 - 2.5, y: 117.5, width: qs + 5, height: qs + 5, borderColor: C.goldPale, borderWidth: 0.35 });
+  page.drawImage(qrImg, { x: qx - qs / 2, y: 120, width: qs, height: qs });
+  drawSpaced(page, "VÉRIFICATION D'AUTHENTICITÉ", qx, 104, 5.4, f.cinzelBold, C.goldDark, 0.9);
+  const shortUrl = opts.verificationUrl.replace(/^https?:\/\/(www\.)?/, "");
+  const uf = prepare(shortUrl, f.garamond, f.fallback);
+  const us = Math.min(8, 130 / Math.max(1, uf.font.widthOfTextAtSize(uf.text, 1)));
+  drawSpaced(page, uf.text, qx, 94, us, uf.font, C.ink);
+
+  // Mention légale + micro-texte
+  drawSpaced(page, "Document délivré sous forme électronique, en complément du certificat de publication. Toute modification le rend nul.",
+    cx, 66, 6.8, f.garamondIt, C.muted);
+  drawSpaced(page, "Authenticité vérifiable par le code QR ou sur www.kmgbibliotheque.com/verification", cx, 57, 6.8, f.garamondIt, C.muted);
+  const micro = `KMG BIBLIOTHÈQUE · ${opts.certificateNumber} · COMITÉ D'ENCADREMENT · `;
+  let line = "";
+  while (f.cinzel.widthOfTextAtSize(line + micro, 3) < W - 100) line += micro;
+  drawSpaced(page, line.trim(), cx, 48, 3, f.cinzel, C.gold);
 
   return await doc.save();
 }

@@ -130,3 +130,20 @@ Deno.test("PDF — template académique (mémoire) avec mix Unicode", async () =
   }));
   assertValidPdf(pdf);
 });
+
+Deno.test("attestation du comité : un PDF d'une page, refus sans membre ou au-delà de 12", async () => {
+  const { buildCommitteePdf } = await import("./pdf.ts");
+  const m = { honorific: "Prof.", full_name: "Jean-Pierre Mukendi 🎓", role: "Président", affiliation: "Université de Kinshasa" };
+  const base = {
+    title: "Titre d'essai", author: "Auteur Test", category: "article", publicationDate: "2026-01-15T10:00:00.000Z",
+    certificateNumber: "CERT-2026-001", publicationNumber: "KMG-ART-2026-001",
+    verificationUrl: "https://www.kmgbibliotheque.com/publication/KMG-ART-2026-001", qrBytes: MIN_PNG,
+  };
+  const pdf = await buildCommitteePdf({ ...base, members: Array.from({ length: 12 }, () => m) });
+  assertGreater(pdf.length, 10_000);
+  let refused = 0;
+  for (const members of [[], Array.from({ length: 13 }, () => m)]) {
+    try { await buildCommitteePdf({ ...base, members }); } catch { refused++; }
+  }
+  assertEquals(refused, 2);
+});

@@ -1,7 +1,8 @@
 import { useState, useMemo } from "react";
 import { Link } from "react-router-dom";
 import { BACK_TO_DASHBOARD_STATE } from "@/lib/admin-nav";
-import { ShieldCheck, ShieldOff, Search, Download, ExternalLink, ArrowLeft, RefreshCw, Loader2, Trash2, Undo2 } from "lucide-react";
+import { ShieldCheck, ShieldOff, Search, Download, ExternalLink, ArrowLeft, RefreshCw, Loader2, Trash2, Undo2, Users } from "lucide-react";
+import { CommitteeAttestationDialog, CommitteeMembersCard, useCommitteeAttestations } from "@/components/admin/EditorialCommittee";
 import { Layout } from "@/components/layout/Layout";
 import { SEO } from "@/components/seo/SEO";
 import { Input } from "@/components/ui/input";
@@ -30,6 +31,9 @@ export default function AdminCertificates() {
   const [reason, setReason] = useState("");
   const [deleting, setDeleting] = useState<Certificate | null>(null);
   const [confirmText, setConfirmText] = useState("");
+  const [committeeFor, setCommitteeFor] = useState<Certificate | null>(null);
+  const { data: attestations = [] } = useCommitteeAttestations();
+  const attestationOf = (publicationId: string) => attestations.find((a) => a.publication_id === publicationId);
 
   const runRevoke = async () => {
     if (!revoking) return;
@@ -210,6 +214,14 @@ export default function AdminCertificates() {
                           <RefreshCw className="h-4 w-4" />
                         )}
                       </Button>}
+                      {!isRevoked(c) && c.publication_category?.toLowerCase() === "article" && (
+                        <Button size="icon" variant="ghost"
+                          title={attestationOf(c.publication_id) ? "Attestation du comité d'encadrement (délivrée)" : "Attestation du comité d'encadrement"}
+                          className={attestationOf(c.publication_id) ? "text-emerald-600" : "text-primary"}
+                          onClick={() => setCommitteeFor(c)}>
+                          <Users className="h-4 w-4" />
+                        </Button>
+                      )}
                       {isRevoked(c) ? (
                         <Button size="icon" variant="ghost" title="Rétablir le certificat" disabled={certAction.isPending}
                           onClick={() => certAction.mutate({ action: "restore", publicationId: c.publication_id })}>
@@ -238,6 +250,11 @@ export default function AdminCertificates() {
             )}
           </CardContent>
         </Card>
+
+        <CommitteeMembersCard />
+
+        <CommitteeAttestationDialog cert={committeeFor} attestation={committeeFor ? attestationOf(committeeFor.publication_id) : undefined}
+          onClose={() => setCommitteeFor(null)} />
 
         <Dialog open={!!revoking} onOpenChange={(o) => !o && !certAction.isPending && setRevoking(null)}>
           <DialogContent>

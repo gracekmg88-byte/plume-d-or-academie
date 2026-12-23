@@ -1841,6 +1841,18 @@ export type Database = {
         }
         Relationships: []
       }
+      editorial_committee_members: {
+        Row: { active: boolean; affiliation: string; created_at: string; full_name: string; honorific: string; id: string; role: string; sort_order: number; updated_at: string }
+        Insert: { active?: boolean; affiliation?: string; created_at?: string; full_name: string; honorific?: string; id?: string; role?: string; sort_order?: number; updated_at?: string }
+        Update: { active?: boolean; affiliation?: string; created_at?: string; full_name?: string; honorific?: string; id?: string; role?: string; sort_order?: number; updated_at?: string }
+        Relationships: []
+      }
+      committee_attestations: {
+        Row: { certificate_number: string; id: string; issued_at: string; issued_by: string | null; members: Json; pdf_path: string; publication_id: string; updated_at: string }
+        Insert: { certificate_number: string; id?: string; issued_at?: string; issued_by?: string | null; members?: Json; pdf_path: string; publication_id: string; updated_at?: string }
+        Update: { certificate_number?: string; id?: string; issued_at?: string; issued_by?: string | null; members?: Json; pdf_path?: string; publication_id?: string; updated_at?: string }
+        Relationships: []
+      }
       site_visits: {
         Row: { country: string | null; created_at: string; device: string; id: number; path: string; platform: string; referrer_host: string | null; session_id: string; user_id: string | null; visitor_id: string }
         Insert: { country?: string | null; created_at?: string; device: string; id?: never; path: string; platform: string; referrer_host?: string | null; session_id: string; user_id?: string | null; visitor_id: string }
