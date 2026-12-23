@@ -296,7 +296,7 @@ export function CommitteeAttestationDialog({ cert, attestation, onClose }: {
         {attestation && (
           <p className="rounded-lg bg-muted/60 p-2 text-xs">
             Attestation délivrée le {format(new Date(attestation.issued_at), "d MMMM yyyy", { locale: fr })}
-            {attestation.updated_at !== attestation.issued_at && <> (mise à jour le {format(new Date(attestation.updated_at), "d MMM yyyy", { locale: fr })})</>}
+            {new Date(attestation.updated_at).getTime() - new Date(attestation.issued_at).getTime() > 60_000 && <> (mise à jour le {format(new Date(attestation.updated_at), "d MMM yyyy", { locale: fr })})</>}
             , {attestation.members.length} membre{attestation.members.length > 1 ? "s" : ""}.
           </p>
         )}
