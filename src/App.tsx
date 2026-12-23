@@ -15,6 +15,7 @@ import { AuthProvider, useAuth } from "@/hooks/useAuth";
 import { recommendationsQuery } from "@/hooks/useRecommendations";
 import { getSavedScrollPosition, saveScrollPosition } from "@/lib/scroll-restoration";
 import { recordVisit } from "@/lib/nav-history";
+import { recordSiteVisit } from "@/lib/site-visits";
 import { rememberReturn } from "@/lib/signup-invite";
 import {
   ensureNavigationReady,
@@ -22,6 +23,7 @@ import {
   loadAbonnementPage,
   loadAdminDashboardPage,
   loadAdminDevicesPage,
+  loadAdminVisitorsPage,
   loadAdminLoginPage,
   loadAdminMessagesPage,
   loadAdminSettingsPage,
@@ -90,6 +92,7 @@ const AdminModeration = lazy(() => import("./pages/admin/AdminModeration"));
 const Telecharger = lazy(() => import("./pages/Telecharger"));
 const Auteur = lazy(() => import("./pages/Auteur"));
 const AdminAuthLogs = lazy(() => import("./pages/admin/AdminAuthLogs"));
+const AdminVisitors = lazy(loadAdminVisitorsPage);
 const CatalogDiagnostic = lazy(() => import("./pages/CatalogDiagnostic"));
 const Confidentialite = lazy(() => import("./pages/Confidentialite"));
 const SuppressionCompte = lazy(() => import("./pages/SuppressionCompte"));
@@ -391,6 +394,8 @@ function VisitTracker({ location }: { location: ReturnType<typeof useLocation> }
     recordVisit(path);
     rememberReturn();
   }, [path, location.key]);
+  // Page « Visiteurs » de l'administration : une page vue par changement d'adresse (sans ?…#…).
+  useEffect(() => { recordSiteVisit(location.pathname); }, [location.pathname]);
   return null;
 }
 
@@ -533,6 +538,7 @@ function AnimatedRoutes() {
           <Route path="/admin/premium" element={<AdminGuard><AdminPremium /></AdminGuard>} />
           <Route path="/admin/seo" element={<AdminGuard><AdminSeo /></AdminGuard>} />
           <Route path="/admin/telechargements" element={<AdminGuard><AdminDownloads /></AdminGuard>} />
+          <Route path="/admin/visiteurs" element={<AdminGuard><AdminVisitors /></AdminGuard>} />
           <Route path="/admin/moderation" element={<AdminGuard><AdminModeration /></AdminGuard>} />
           <Route path="/admin/auth-logs" element={<AdminGuard><AdminAuthLogs /></AdminGuard>} />
           <Route path="/admin/espace-auteurs" element={<AdminGuard><AdminAuthorProgram /></AdminGuard>} />

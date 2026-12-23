@@ -1841,6 +1841,12 @@ export type Database = {
         }
         Relationships: []
       }
+      site_visits: {
+        Row: { country: string | null; created_at: string; device: string; id: number; path: string; platform: string; referrer_host: string | null; session_id: string; user_id: string | null; visitor_id: string }
+        Insert: { country?: string | null; created_at?: string; device: string; id?: never; path: string; platform: string; referrer_host?: string | null; session_id: string; user_id?: string | null; visitor_id: string }
+        Update: { country?: string | null; created_at?: string; device?: string; id?: never; path?: string; platform?: string; referrer_host?: string | null; session_id?: string; user_id?: string | null; visitor_id?: string }
+        Relationships: []
+      }
       signup_invite_events: {
         Row: { created_at: string; event: string; id: number; platform: string; source: string }
         Insert: { created_at?: string; event: string; id?: never; platform: string; source: string }
@@ -2168,6 +2174,7 @@ export type Database = {
         Returns: undefined
       }
       admin_signup_stats: { Args: { _days?: number }; Returns: Json }
+      admin_visitor_stats: { Args: { _days?: number }; Returns: Json }
       download_link_info: {
         Args: { _token: string }
         Returns: {

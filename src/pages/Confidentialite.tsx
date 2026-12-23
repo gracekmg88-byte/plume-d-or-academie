@@ -74,6 +74,14 @@ export default function Confidentialite() {
             préférences (thème, langue) et permettre la lecture hors-ligne. Aucun cookie publicitaire
             ni traqueur tiers n'est utilisé.
           </p>
+          <p className="mt-3">
+            Pour savoir quelles pages sont consultées, KMG Bibliothèque compte elle-même les visites :
+            page vue, date, type d'appareil, pays et site d'origine (par exemple Google). Un numéro tiré
+            au hasard est gardé sur votre appareil pour ne pas compter deux fois le même visiteur ;
+            aucune adresse IP n'est enregistrée et rien n'est transmis à un service extérieur. Si vous
+            êtes connecté, la visite est rattachée à votre compte et visible uniquement par
+            l'administration de la bibliothèque.
+          </p>
         </>
       ),
     },
