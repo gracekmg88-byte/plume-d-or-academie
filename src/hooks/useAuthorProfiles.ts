@@ -24,10 +24,11 @@ export function useAuthorProfile(slug: string | undefined) {
     staleTime: 5 * 60 * 1000,
     queryFn: async (): Promise<AuthorProfile | null> => {
       const { data, error } = await supabase.from("authors").select(COLUMNS).eq("slug", slug!).maybeSingle();
-      // Profil facultatif : une erreur ne doit pas empêcher d'afficher la page auteur.
+      // Une panne n'est pas « auteur sans biographie » : renvoyer null ici faisait poser un « noindex »
+      // sur la page (Auteur.tsx). La page s'affiche quand même, sans la biographie.
       if (error) {
         console.warn("[auteur] profil indisponible", error.message);
-        return null;
+        throw error;
       }
       return data as AuthorProfile | null;
     },
