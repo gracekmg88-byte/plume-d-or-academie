@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Download, FileSignature, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
+import { ArrowLeft, Crown, Download, FileSignature, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import type { Json } from "@/integrations/supabase/types";
@@ -10,6 +10,7 @@ import {
   PARTNERSHIP_OFFERS, STATUS_LABEL, applyOffer, emptyTerms, formatAmount, longDate, missingFields,
   type ContractStatus, type ContractTerms, type PartnershipContract,
 } from "@/lib/partnership";
+import { PartnershipAccountsDialog } from "@/components/admin/PartnershipAccountsDialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -39,7 +40,7 @@ const CONFIRM: Record<Confirm["action"], { title: string; text: string; button: 
   sent: { title: "Marquer ce contrat comme envoyé ?", text: "Le contrat ne sera plus modifiable, sauf si vous le remettez en brouillon. Aucun e-mail n'est envoyé : transmettez vous-même le PDF à l'université.", button: "Marquer comme envoyé" },
   draft: { title: "Remettre ce contrat en brouillon ?", text: "Vous pourrez de nouveau le modifier. Pensez à renvoyer le nouveau PDF à l'université.", button: "Remettre en brouillon" },
   signed: { title: "Le contrat est signé par les deux parties ?", text: "Il sera figé définitivement : ni modification ni suppression.", button: "Oui, il est signé" },
-  terminated: { title: "Résilier ce contrat ?", text: "Il restera dans la liste avec la mention « Résilié ». Cette action est définitive et ne retire pas les comptes Premium déjà ouverts.", button: "Résilier" },
+  terminated: { title: "Résilier ce contrat ?", text: "Il restera dans la liste avec la mention « Résilié ». Cette action est définitive et ferme les accès Premium ouverts par ce contrat.", button: "Résilier" },
   delete: { title: "Supprimer ce brouillon ?", text: "Le brouillon sera effacé définitivement.", button: "Supprimer" },
 };
 
@@ -48,6 +49,7 @@ export default function AdminPartnerships() {
   const { data: contracts = [], isLoading, isError, refetch } = useContracts();
   const [form, setForm] = useState<{ id: string | null; terms: ContractTerms } | null>(null);
   const [confirm, setConfirm] = useState<Confirm | null>(null);
+  const [accounts, setAccounts] = useState<PartnershipContract | null>(null);
   const [downloading, setDownloading] = useState<string | null>(null);
   const refresh = () => qc.invalidateQueries({ queryKey: KEY });
 
@@ -141,6 +143,9 @@ export default function AdminPartnerships() {
                   <Button size="sm" variant="outline" disabled={downloading === c.id} onClick={() => download(c)}>
                     {downloading === c.id ? <Loader2 className="h-4 w-4 mr-1 animate-spin" /> : <Download className="h-4 w-4 mr-1" />}PDF
                   </Button>
+                  {(c.status === "signed" || c.status === "terminated") && (
+                    <Button size="sm" variant="outline" onClick={() => setAccounts(c)}><Crown className="h-4 w-4 mr-1" />Comptes Premium</Button>
+                  )}
                   {c.status === "draft" && <>
                     <Button size="sm" variant="outline" onClick={() => setForm({ id: c.id, terms: { ...emptyTerms(), ...c.terms } })}><Pencil className="h-4 w-4 mr-1" />Modifier</Button>
                     <Button size="sm" onClick={() => setConfirm({ contract: c, action: "sent" })}>Marquer envoyé</Button>
@@ -235,6 +240,8 @@ export default function AdminPartnerships() {
           )}
         </DialogContent>
       </Dialog>
+
+      {accounts && <PartnershipAccountsDialog contract={accounts} onClose={() => setAccounts(null)} />}
 
       <Dialog open={!!confirm} onOpenChange={(o) => !o && !act.isPending && setConfirm(null)}>
         <DialogContent>

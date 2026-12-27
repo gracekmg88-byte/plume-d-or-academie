@@ -1,5 +1,5 @@
 import "@testing-library/jest-dom";
-import { afterEach } from "vitest";
+import { afterEach, vi } from "vitest";
 import { cleanup } from "@testing-library/react";
 
 // isolate: false (vitest.config.ts) : les fichiers de test partagent le même DOM. Sans ce
@@ -19,3 +19,7 @@ Object.defineProperty(window, "matchMedia", {
     dispatchEvent: () => {},
   }),
 });
+
+// Les fichiers de test partagent un seul processus (isolate: false) : sans cela, un composant déjà chargé
+// garderait la fausse base de données du fichier précédent, et le résultat dépendrait de l'ordre.
+vi.resetModules();

@@ -1847,6 +1847,15 @@ export type Database = {
         Update: { active?: boolean; affiliation?: string; created_at?: string; full_name?: string; honorific?: string; id?: string; role?: string; sort_order?: number; updated_at?: string }
         Relationships: []
       }
+      partnership_beneficiaries: {
+        Row: { contract_id: string; created_at: string; email: string; full_name: string; id: string; subscription_id: string | null }
+        Insert: { contract_id: string; created_at?: string; email: string; full_name?: string; id?: string; subscription_id?: string | null }
+        Update: { contract_id?: string; created_at?: string; email?: string; full_name?: string; id?: string; subscription_id?: string | null }
+        Relationships: [
+          { foreignKeyName: "partnership_beneficiaries_contract_id_fkey"; columns: ["contract_id"]; isOneToOne: false; referencedRelation: "partnership_contracts"; referencedColumns: ["id"] },
+          { foreignKeyName: "partnership_beneficiaries_subscription_id_fkey"; columns: ["subscription_id"]; isOneToOne: false; referencedRelation: "subscriptions"; referencedColumns: ["id"] },
+        ]
+      }
       partnership_contracts: {
         Row: { created_at: string; created_by: string | null; id: string; reference: string; signed_at: string | null; status: string; terms: Json; updated_at: string }
         Insert: { created_at?: string; created_by?: string | null; id?: string; reference?: string; signed_at?: string | null; status?: string; terms: Json; updated_at?: string }
@@ -2203,6 +2212,8 @@ export type Database = {
           title: string
         }[]
       }
+      admin_partnership_add: { Args: { _contract: string; _people: Json }; Returns: Json }
+      admin_partnership_remove: { Args: { _beneficiary: string }; Returns: undefined }
       admin_grant_premium: {
         Args: { _days?: number; _note?: string; _user_id: string }
         Returns: {
