@@ -5,11 +5,13 @@ import { formatUSD, periodLabel, type Statement, type StatementBook } from "@/ho
 
 // Les polices standard du PDF n'encodent que le jeu Windows-1252 : on remplace le reste.
 const CP1252_EXTRA = new Set("€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ");
-function safe(text: string): string {
+export function safePdfText(text: string): string {
   return Array.from(text.replace(/[\u00a0\u202f\u2009]/g, " ").replace(/\u2212/g, "-"))
     .map((c) => (c.charCodeAt(0) <= 0xff || CP1252_EXTRA.has(c) ? c : "?"))
     .join("");
 }
+
+const safe = safePdfText;
 
 const INK = rgb(0.12, 0.14, 0.2);
 const MUTED = rgb(0.42, 0.45, 0.5);

@@ -7,6 +7,7 @@
 // rien n'est inventé. Code pur : tourne dans un Worker Cloudflare comme dans Node.
 import { buildAuthorPath, buildPublicationPath } from "../lib/slug";
 import { buildCatalogIndex, libraryUrl, type IndexEntry } from "../lib/catalog-index";
+import { PARTNERSHIP_OFFERS, formatAmount } from "../lib/partnership";
 import {
   DEFAULT_IMAGE,
   SITE_NAME,
@@ -133,6 +134,19 @@ export const STATIC_PAGES: Record<string, StaticDef> = {
       "5. Payez les frais de publication : avant toute publication, l'auteur règle des frais fixés par un membre de l'administration selon le volume de l'ouvrage. Ces frais rémunèrent la relecture et la vérification du document avant sa mise en ligne et permettent de préparer le certificat de publication. L'ouvrage n'est publié qu'après confirmation du paiement.",
       "6. Relecture et vérification par l'équipe KMG, avec corrections éventuelles. 7. Publication dans le catalogue KMG Bibliothèque. 8. Remise du certificat de publication, vérifiable en ligne par son numéro ou son QR code. 9. Suivi des pages lues et des revenus dans le tableau de bord de l'auteur.",
       "Revenus : chaque mois, 40 % des revenus nets des abonnements sont réservés aux auteurs et répartis selon le nombre de pages réellement lues dans leurs ouvrages. Exemple : 5 000 USD de revenus nets donnent un fonds de 2 000 USD ; un auteur dont les ouvrages représentent 10 % des pages lues reçoit 200 USD. Relevé mensuel en PDF, retrait dès 10 USD par mobile money ou virement bancaire.",
+      CONTACT_LINE,
+    ],
+    schemaType: "WebPage",
+  },
+  "/partenariat-universites": {
+    title: "Partenariat universités — KMG Bibliothèque",
+    description:
+      "Universités et instituts supérieurs : publiez vos mémoires, TFC et thèses sur KMG Bibliothèque et offrez des comptes Premium à vos étudiants. Formules, prix et étapes du contrat.",
+    h1: "Devenez université partenaire",
+    paragraphs: [
+      "Faites connaître les travaux de vos étudiants et ouvrez-leur les ouvrages Premium de KMG Bibliothèque, avec un contrat clair et un prix fixe. Les auteurs et l'université conservent leurs droits ; les travaux confiés restent en lecture gratuite.",
+      "Formules : " + PARTNERSHIP_OFFERS.map((o) => `${o.name}, ${o.amount ? formatAmount(o.amount) : "gratuit"} ${o.months === 12 ? "par an" : `pendant ${o.months} mois`}, jusqu'à ${o.accounts} comptes Premium et ${o.works} travaux publiés`).join(" ; ") + ".",
+      "Étapes : 1. Écrivez-nous. 2. Choisissons la formule. 3. Recevez et signez le contrat. 4. Transmettez la liste des bénéficiaires et les travaux, avec l'autorisation de leurs auteurs. 5. Le partenariat démarre.",
       CONTACT_LINE,
     ],
     schemaType: "WebPage",

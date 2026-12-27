@@ -1847,6 +1847,12 @@ export type Database = {
         Update: { active?: boolean; affiliation?: string; created_at?: string; full_name?: string; honorific?: string; id?: string; role?: string; sort_order?: number; updated_at?: string }
         Relationships: []
       }
+      partnership_contracts: {
+        Row: { created_at: string; created_by: string | null; id: string; reference: string; signed_at: string | null; status: string; terms: Json; updated_at: string }
+        Insert: { created_at?: string; created_by?: string | null; id?: string; reference?: string; signed_at?: string | null; status?: string; terms: Json; updated_at?: string }
+        Update: { created_at?: string; created_by?: string | null; id?: string; reference?: string; signed_at?: string | null; status?: string; terms?: Json; updated_at?: string }
+        Relationships: []
+      }
       committee_attestations: {
         Row: { certificate_number: string; id: string; issued_at: string; issued_by: string | null; members: Json; pdf_path: string; publication_id: string; updated_at: string }
         Insert: { certificate_number: string; id?: string; issued_at?: string; issued_by?: string | null; members?: Json; pdf_path: string; publication_id: string; updated_at?: string }

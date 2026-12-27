@@ -26,6 +26,7 @@ export const loadChatPage = () => import("@/pages/Chat");
 export const loadEspaceAuteurPage = () => import("@/pages/EspaceAuteur");
 export const loadGuideAuteurPage = () => import("@/pages/GuideAuteur");
 export const loadGuideArticlePage = () => import("@/pages/GuideArticle");
+export const loadGuidePartenariatPage = () => import("@/pages/GuidePartenariat");
 export const loadCataloguePage = () => import("@/pages/Catalogue");
 export const loadAdminAuthorProgramPage = () => import("@/pages/admin/AdminAuthorProgram");
 
@@ -82,6 +83,7 @@ export function preloadCommonRoutes() {
     loadCataloguePage(),
     loadGuideAuteurPage(),
     loadGuideArticlePage(),
+    loadGuidePartenariatPage(),
     loadEspaceAuteurPage(),
     loadConfidentialitePage(),
     loadMesNotesPage(),
@@ -146,6 +148,7 @@ const PREFIX_LOADERS: Array<[string, () => Promise<unknown>]> = [
   ["/espace-auteur", loadEspaceAuteurPage],
   ["/guide-auteur", loadGuideAuteurPage],
   ["/guide-article", loadGuideArticlePage],
+  ["/partenariat-universites", loadGuidePartenariatPage],
   ["/catalogue", loadCataloguePage],
   ["/chat", loadChatPage],
   
@@ -165,6 +168,7 @@ const ROUTE_ASSETS: Array<[string, string[]]> = [
   ["/confidentialite", [heroBibliothequeImage]],
   ["/guide-auteur", [heroLibraryImage]],
   ["/guide-article", [heroLibraryImage]],
+  ["/partenariat-universites", [heroLibraryImage]],
 ];
 
 function getRouteLoader(to: string) {

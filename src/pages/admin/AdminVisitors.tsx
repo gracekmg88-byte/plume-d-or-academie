@@ -28,7 +28,7 @@ const PERIODS = [7, 30, 90] as const;
 const PAGE_NAMES: Record<string, string> = {
   "/": "Accueil", "/bibliotheque": "Bibliothèque", "/a-propos": "À propos", "/contact": "Contact", "/chat": "Chat",
   "/abonnement": "Abonnement", "/abonnement/payer": "Paiement Premium", "/auth": "Connexion", "/profil": "Profil",
-  "/catalogue": "Catalogue", "/depot-memoire": "Déposer", "/espace-auteur": "Espace auteur", "/guide-auteur": "Guide auteur",
+  "/catalogue": "Catalogue", "/depot-memoire": "Déposer", "/espace-auteur": "Espace auteur", "/guide-auteur": "Guide auteur", "/partenariat-universites": "Partenariat universités",
   "/confidentialite": "Confidentialité", "/telecharger": "Télécharger l'application", "/profil/notes": "Mes notes",
 };
 

@@ -298,6 +298,7 @@ const APP_ROUTES = new Set([
   "/espace-auteur",
   "/guide-auteur",
   "/guide-article",
+  "/partenariat-universites",
   "/catalogue",
   "/chat",
   // « /installer » n'est pas listée : l'application y affiche la page introuvable → 404.

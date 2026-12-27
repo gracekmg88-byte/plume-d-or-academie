@@ -37,6 +37,7 @@ import {
   loadEspaceAuteurPage,
   loadGuideAuteurPage,
   loadGuideArticlePage,
+  loadGuidePartenariatPage,
   loadCataloguePage,
   loadAdminAuthorProgramPage,
   
@@ -76,6 +77,7 @@ const DepotMemoire = lazy(loadDepotMemoirePage);
 const EspaceAuteur = lazy(loadEspaceAuteurPage);
 const GuideAuteur = lazy(loadGuideAuteurPage);
 const GuideArticle = lazy(loadGuideArticlePage);
+const GuidePartenariat = lazy(loadGuidePartenariatPage);
 const Catalogue = lazy(loadCataloguePage);
 const AdminAuthorProgram = lazy(loadAdminAuthorProgramPage);
 const Chat = lazy(loadChatPage);
@@ -93,6 +95,7 @@ const Telecharger = lazy(() => import("./pages/Telecharger"));
 const Auteur = lazy(() => import("./pages/Auteur"));
 const AdminAuthLogs = lazy(() => import("./pages/admin/AdminAuthLogs"));
 const AdminVisitors = lazy(loadAdminVisitorsPage);
+const AdminPartnerships = lazy(() => import("./pages/admin/AdminPartnerships"));
 const CatalogDiagnostic = lazy(() => import("./pages/CatalogDiagnostic"));
 const Confidentialite = lazy(() => import("./pages/Confidentialite"));
 const SuppressionCompte = lazy(() => import("./pages/SuppressionCompte"));
@@ -525,6 +528,7 @@ function AnimatedRoutes() {
           <Route path="/espace-auteur" element={<EspaceAuteur />} />
           <Route path="/guide-auteur" element={<GuideAuteur />} />
           <Route path="/guide-article" element={<GuideArticle />} />
+          <Route path="/partenariat-universites" element={<GuidePartenariat />} />
           <Route path="/catalogue" element={<Catalogue />} />
           <Route path="/chat" element={<Chat />} />
           <Route path="/telecharger/:token" element={<Telecharger />} />
@@ -539,6 +543,7 @@ function AnimatedRoutes() {
           <Route path="/admin/seo" element={<AdminGuard><AdminSeo /></AdminGuard>} />
           <Route path="/admin/telechargements" element={<AdminGuard><AdminDownloads /></AdminGuard>} />
           <Route path="/admin/visiteurs" element={<AdminGuard><AdminVisitors /></AdminGuard>} />
+          <Route path="/admin/partenariats" element={<AdminGuard><AdminPartnerships /></AdminGuard>} />
           <Route path="/admin/moderation" element={<AdminGuard><AdminModeration /></AdminGuard>} />
           <Route path="/admin/auth-logs" element={<AdminGuard><AdminAuthLogs /></AdminGuard>} />
           <Route path="/admin/espace-auteurs" element={<AdminGuard><AdminAuthorProgram /></AdminGuard>} />

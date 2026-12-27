@@ -3,7 +3,7 @@ import { preloadAdminRoutes } from "@/lib/route-preload";
 import { saveScrollPosition } from "@/lib/scroll-restoration";
 import { ADMIN_DASHBOARD_SCROLL_KEY } from "@/lib/admin-nav";
 import { useNavigate, Link } from "react-router-dom";
-import { 
+import { FileSignature, 
   Feather, LogOut, Plus, Book, FileText, GraduationCap, Newspaper, 
   Eye, LayoutDashboard, Settings, Trash2, Edit, ToggleLeft, ToggleRight,
   MessageSquare, Mail, Copy, Download, Users, Smartphone, Send, Loader2,
@@ -265,6 +265,19 @@ export default function AdminDashboard() {
                 <div>
                   <div className="font-semibold text-foreground">Visiteurs</div>
                   <div className="text-sm text-muted-foreground">Qui visite la bibliothèque</div>
+                </div>
+              </div>
+            </div>
+          </Link>
+          <Link to="/admin/partenariats" className="block">
+            <div className="bg-card rounded-xl border border-border p-6 hover:shadow-elegant transition-all">
+              <div className="flex items-center gap-4">
+                <div className="h-12 w-12 rounded-lg bg-primary/10 flex items-center justify-center">
+                  <FileSignature className="h-6 w-6 text-primary" />
+                </div>
+                <div>
+                  <div className="font-semibold text-foreground">Partenariats</div>
+                  <div className="text-sm text-muted-foreground">Contrats avec les universités</div>
                 </div>
               </div>
             </div>
