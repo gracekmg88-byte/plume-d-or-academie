@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Crown, Download, FileSignature, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
+import { ArrowLeft, Banknote, Crown, Download, FileSignature, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import type { Json } from "@/integrations/supabase/types";
@@ -11,6 +11,7 @@ import {
   type ContractStatus, type ContractTerms, type PartnershipContract,
 } from "@/lib/partnership";
 import { PartnershipAccountsDialog } from "@/components/admin/PartnershipAccountsDialog";
+import { PartnershipPaymentsDialog } from "@/components/admin/PartnershipPaymentsDialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -50,6 +51,7 @@ export default function AdminPartnerships() {
   const [form, setForm] = useState<{ id: string | null; terms: ContractTerms } | null>(null);
   const [confirm, setConfirm] = useState<Confirm | null>(null);
   const [accounts, setAccounts] = useState<PartnershipContract | null>(null);
+  const [payments, setPayments] = useState<PartnershipContract | null>(null);
   const [downloading, setDownloading] = useState<string | null>(null);
   const refresh = () => qc.invalidateQueries({ queryKey: KEY });
 
@@ -143,6 +145,9 @@ export default function AdminPartnerships() {
                   <Button size="sm" variant="outline" disabled={downloading === c.id} onClick={() => download(c)}>
                     {downloading === c.id ? <Loader2 className="h-4 w-4 mr-1 animate-spin" /> : <Download className="h-4 w-4 mr-1" />}PDF
                   </Button>
+                  {(c.status === "signed" || c.status === "terminated") && c.terms.amount > 0 && (
+                    <Button size="sm" variant="outline" onClick={() => setPayments(c)}><Banknote className="h-4 w-4 mr-1" />Paiements</Button>
+                  )}
                   {(c.status === "signed" || c.status === "terminated") && (
                     <Button size="sm" variant="outline" onClick={() => setAccounts(c)}><Crown className="h-4 w-4 mr-1" />Comptes Premium</Button>
                   )}
@@ -166,7 +171,7 @@ export default function AdminPartnerships() {
         <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto" onInteractOutside={(e) => e.preventDefault()}>
           <DialogHeader>
             <DialogTitle>{form?.id ? "Modifier le contrat" : "Nouveau contrat de partenariat"}</DialogTitle>
-            <DialogDescription>Une information laissée vide est imprimée en pointillés, à compléter à la main.</DialogDescription>
+            <DialogDescription>Une information laissée vide est imprimée en pointillés ; les informations légales de KMG, elles, n'apparaissent que si vous les remplissez.</DialogDescription>
           </DialogHeader>
           {form && (
             <form className="space-y-6" onSubmit={(e) => { e.preventDefault(); save.mutate(form); }}>
@@ -213,11 +218,11 @@ export default function AdminPartnerships() {
               <fieldset className="space-y-3">
                 <legend className="font-semibold mb-2">KMG (repris automatiquement au contrat suivant)</legend>
                 {text("kmg_name", "Raison sociale")}
-                {text("kmg_address", "Adresse du siège")}
+                {text("kmg_address", "Adresse du siège (facultatif)")}
                 <div className="grid gap-3 sm:grid-cols-2">
-                  {text("kmg_rccm", "RCCM")}
-                  {text("kmg_id_nat", "Id. Nat.")}
-                  {text("kmg_tax_id", "Numéro d'impôt")}
+                  {text("kmg_rccm", "RCCM (facultatif)")}
+                  {text("kmg_id_nat", "Id. Nat. (facultatif)")}
+                  {text("kmg_tax_id", "Numéro d'impôt (facultatif)")}
                   {text("jurisdiction", "Ville des tribunaux compétents")}
                   {text("kmg_signatory_name", "Signataire")}
                   {text("kmg_signatory_title", "Fonction")}
@@ -241,6 +246,7 @@ export default function AdminPartnerships() {
         </DialogContent>
       </Dialog>
 
+      {payments && <PartnershipPaymentsDialog contract={payments} onClose={() => setPayments(null)} />}
       {accounts && <PartnershipAccountsDialog contract={accounts} onClose={() => setAccounts(null)} />}
 
       <Dialog open={!!confirm} onOpenChange={(o) => !o && !act.isPending && setConfirm(null)}>
@@ -250,6 +256,9 @@ export default function AdminPartnerships() {
               <DialogTitle>{CONFIRM[confirm.action].title}</DialogTitle>
               <DialogDescription>{confirm.contract.reference} — {confirm.contract.terms.institution_name}. {CONFIRM[confirm.action].text}</DialogDescription>
             </DialogHeader>
+            {confirm.action === "sent" && !contracts.some((c) => c.status === "signed") && (
+              <p className="rounded-lg bg-muted/60 p-3 text-sm">Avant votre première signature, faites relire le contrat par un juriste.</p>
+            )}
             {confirm.action === "sent" && missingFields(confirm.contract.terms).length > 0 && (
               <p className="rounded-lg bg-muted/60 p-3 text-sm">Attention, encore vide : {missingFields(confirm.contract.terms).join(", ")}.</p>
             )}

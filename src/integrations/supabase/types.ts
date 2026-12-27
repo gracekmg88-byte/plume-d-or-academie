@@ -1856,6 +1856,14 @@ export type Database = {
           { foreignKeyName: "partnership_beneficiaries_subscription_id_fkey"; columns: ["subscription_id"]; isOneToOne: false; referencedRelation: "subscriptions"; referencedColumns: ["id"] },
         ]
       }
+      partnership_payments: {
+        Row: { amount: number; contract_id: string; created_at: string; created_by: string | null; id: string; method: string; received_on: string; reference: string }
+        Insert: { amount: number; contract_id: string; created_at?: string; created_by?: string | null; id?: string; method?: string; received_on: string; reference?: string }
+        Update: { amount?: number; contract_id?: string; created_at?: string; created_by?: string | null; id?: string; method?: string; received_on?: string; reference?: string }
+        Relationships: [
+          { foreignKeyName: "partnership_payments_contract_id_fkey"; columns: ["contract_id"]; isOneToOne: false; referencedRelation: "partnership_contracts"; referencedColumns: ["id"] },
+        ]
+      }
       partnership_contracts: {
         Row: { created_at: string; created_by: string | null; id: string; reference: string; signed_at: string | null; status: string; terms: Json; updated_at: string }
         Insert: { created_at?: string; created_by?: string | null; id?: string; reference?: string; signed_at?: string | null; status?: string; terms: Json; updated_at?: string }
@@ -2213,6 +2221,8 @@ export type Database = {
         }[]
       }
       admin_partnership_add: { Args: { _contract: string; _people: Json }; Returns: Json }
+      admin_partnership_payment_add: { Args: { _amount: number; _contract: string; _method?: string; _received_on: string; _reference?: string }; Returns: string }
+      admin_partnership_payment_remove: { Args: { _payment: string }; Returns: undefined }
       admin_partnership_remove: { Args: { _beneficiary: string }; Returns: undefined }
       admin_grant_premium: {
         Args: { _days?: number; _note?: string; _user_id: string }

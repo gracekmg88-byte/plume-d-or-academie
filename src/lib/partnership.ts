@@ -85,13 +85,15 @@ export function applyOffer(t: ContractTerms, o: PartnershipOffer): ContractTerms
   return { ...t, offer_name: o.name, amount: o.amount, duration_months: o.months, accounts: o.accounts, works: o.works };
 }
 
-/** Informations encore vides : le contrat les imprime en pointillés. */
+/**
+ * Informations encore vides : le contrat les imprime en pointillés. Les informations légales de KMG
+ * (adresse, RCCM, Id. Nat., impôt) sont facultatives : vides, elles n'apparaissent pas du tout.
+ */
 export function missingFields(t: ContractTerms): string[] {
   const labels: [keyof ContractTerms, string][] = [
     ["institution_name", "nom de l'université"], ["institution_address", "adresse de l'université"],
     ["signatory_name", "nom du signataire de l'université"], ["signatory_title", "fonction du signataire"],
-    ["kmg_address", "adresse de KMG"], ["kmg_rccm", "RCCM de KMG"], ["kmg_id_nat", "Id. Nat. de KMG"],
-    ["kmg_tax_id", "numéro d'impôt de KMG"], ["start_date", "date de début"], ["jurisdiction", "ville des tribunaux compétents"],
+    ["start_date", "date de début"], ["jurisdiction", "ville des tribunaux compétents"],
   ];
   return labels.filter(([k]) => !String(t[k] ?? "").trim()).map(([, l]) => l);
 }
@@ -139,8 +141,10 @@ export interface ContractArticle { title: string; paragraphs: string[] }
 
 export function contractParties(t: ContractTerms): string[] {
   const contact = [t.institution_email, t.institution_phone].map((x) => x.trim()).filter(Boolean).join(", ");
+  const legal = ([["ayant son siège à", t.kmg_address], ["RCCM :", t.kmg_rccm], ["Id. Nat. :", t.kmg_id_nat], ["numéro d'impôt :", t.kmg_tax_id]] as const)
+    .filter(([, x]) => (x ?? "").trim()).map(([label, x]) => `${label} ${x.trim()}, `).join("");
   return [
-    `${v(t.kmg_name)}, éditeur de la plateforme KMG Bibliothèque (www.kmgbibliotheque.com), ayant son siège à ${v(t.kmg_address)}, RCCM : ${v(t.kmg_rccm)}, Id. Nat. : ${v(t.kmg_id_nat)}, numéro d'impôt : ${v(t.kmg_tax_id)}, représenté par ${v(t.kmg_signatory_name)}, ${v(t.kmg_signatory_title)}, ci-après « KMG », d'une part ;`,
+    `${v(t.kmg_name)}, éditeur de la plateforme KMG Bibliothèque (www.kmgbibliotheque.com), ${legal}représenté par ${v(t.kmg_signatory_name)}, ${v(t.kmg_signatory_title)}, ci-après « KMG », d'une part ;`,
     `${v(t.institution_name)}, ayant son siège à ${v(t.institution_address)}${t.institution_legal_ref.trim() ? `, ${t.institution_legal_ref.trim()}` : ""}${contact ? `, contact : ${contact}` : ""}, représentée par ${v(t.signatory_name)}, ${v(t.signatory_title)}, ci-après « l'Université », d'autre part.`,
   ];
 }

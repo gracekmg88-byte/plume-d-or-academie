@@ -598,7 +598,7 @@ function ReadingsTab() {
 
 /* =============================================================================== Rémunérations */
 
-const PROVIDERS: Record<string, string> = { opt_gateway: "Mobile money / carte (OPT)", google_play: "Google Play", app_store: "App Store" };
+const PROVIDERS: Record<string, string> = { opt_gateway: "Mobile money / carte (OPT)", google_play: "Google Play", app_store: "App Store", partenariat: "Universités partenaires" };
 
 function Figure({ label, value, hint, strong }: { label: string; value: string | number; hint?: string; strong?: boolean }) {
   return (

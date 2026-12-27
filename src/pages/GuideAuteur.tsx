@@ -146,7 +146,7 @@ export default function GuideAuteur() {
           {[
             { icon: ShieldCheck, title: "Vous gardez vos droits", text: "Vous restez l'auteur et le propriétaire de votre œuvre ; KMG la diffuse en version numérique." },
             { icon: BadgeCheck, title: "Relu et certifié", text: "Chaque ouvrage est relu avant sa mise en ligne et reçoit un certificat de publication vérifiable." },
-            { icon: HandCoins, title: `${share} % pour les auteurs`, text: "Chaque mois, une part des abonnements est reversée aux auteurs selon les pages réellement lues." },
+            { icon: HandCoins, title: `${share} % pour les auteurs`, text: "Chaque mois, une part des abonnements et des partenariats universitaires est reversée aux auteurs selon les pages réellement lues." },
           ].map((c) => (
             <div key={c.title} className="rounded-2xl border bg-card p-6">
               <div className="h-11 w-11 rounded-full bg-primary/10 flex items-center justify-center mb-4"><c.icon className="h-5 w-5 text-primary" /></div>
@@ -189,7 +189,7 @@ export default function GuideAuteur() {
             <h2 className="font-serif text-2xl md:text-3xl font-bold mb-2 flex items-center gap-2"><Wallet className="h-7 w-7 text-primary" />Comment vous gagnez des revenus</h2>
             <p className="text-muted-foreground leading-relaxed">
               Les lecteurs paient un abonnement Premium pour lire les ouvrages du catalogue. Chaque mois, <strong className="text-foreground">{share} % des revenus nets
-              des abonnements</strong> sont réservés aux auteurs. Ce fonds est réparti entre les auteurs <strong className="text-foreground">selon le nombre de pages
+              des abonnements et des partenariats universitaires</strong> sont réservés aux auteurs. Ce fonds est réparti entre les auteurs <strong className="text-foreground">selon le nombre de pages
               réellement lues</strong> dans leurs ouvrages : plus votre livre est lu, plus votre part est grande.
             </p>
           </div>
@@ -197,14 +197,14 @@ export default function GuideAuteur() {
           <div className="rounded-2xl border bg-card p-6 space-y-3">
             <h3 className="font-serif text-lg font-semibold">Le calcul, chaque mois</h3>
             <div className="rounded-lg bg-muted/50 p-4 text-sm md:text-base space-y-2 font-medium">
-              <p>Fonds des auteurs = revenus nets des abonnements du mois × {share} %</p>
+              <p>Fonds des auteurs = revenus nets du mois (abonnements et partenariats universitaires) × {share} %</p>
               <p>Vos revenus = fonds des auteurs × (pages lues dans vos ouvrages ÷ total des pages lues sur KMG)</p>
             </div>
             <p className="text-sm text-muted-foreground">
               <strong className="text-foreground">Exemple :</strong> si les revenus nets du mois sont de 5 000 USD, le fonds des auteurs est de 2 000 USD.
               Si 100 000 pages ont été lues sur la plateforme, dont 10 000 dans vos ouvrages (10 %), vous recevez 2 000 × 10 % = <strong className="text-foreground">200 USD</strong>.
             </p>
-            <p className="text-xs text-muted-foreground">Les revenus nets sont les abonnements réellement encaissés, après déduction des commissions des moyens de paiement (Google Play, App Store, mobile money) et des remboursements.</p>
+            <p className="text-xs text-muted-foreground">Les revenus nets sont les abonnements et les paiements des universités partenaires réellement encaissés, après déduction des commissions des moyens de paiement (Google Play, App Store, mobile money) et des remboursements.</p>
           </div>
 
           <div className="grid gap-4 md:grid-cols-2">

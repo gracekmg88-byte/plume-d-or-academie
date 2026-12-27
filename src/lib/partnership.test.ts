@@ -32,8 +32,14 @@ describe("contrat de partenariat", () => {
     expect(s).not.toContain("dollars américains");
   });
   it("signale les champs vides et les imprime en pointillés", () => {
-    expect(missingFields(full)).toContain("RCCM de KMG");
-    expect(contractParties(full)[0]).toContain("RCCM : ....");
+    expect(missingFields(full)).toContain("adresse de l'université");
+    expect(contractParties(full)[1]).toContain("siège à ....");
+  });
+  it("informations légales de KMG : absentes si vides, imprimées si remplies", () => {
+    expect(contractParties(full)[0]).toContain("(www.kmgbibliotheque.com), représenté par Grâce KOT MUNON");
+    expect(contractParties(full)[0]).not.toMatch(/RCCM|Nat\.|impôt|siège|\.{4}/);
+    expect(missingFields(full).join()).not.toContain("KMG");
+    expect(contractParties({ ...full, kmg_rccm: "RCCM-ESSAI" })[0]).toContain("RCCM : RCCM-ESSAI, représenté");
   });
   it("reprend l'identité de KMG, pas celle de l'université précédente", () => {
     const n = emptyTerms({ ...full, kmg_rccm: "RCCM-ESSAI", special_terms: "x" }, today);
