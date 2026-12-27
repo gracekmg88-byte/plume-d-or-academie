@@ -62,7 +62,7 @@ export default function Contact() {
 
       <section className="py-16 md:py-24 bg-background">
         <div className="container">
-          <div className="grid lg:grid-cols-5 gap-12">
+          <div className="grid lg:grid-cols-5 gap-12 [&>*]:min-w-0">
             <div className="lg:col-span-2 space-y-8">
               <div>
                 <h2 className="font-serif text-2xl font-bold text-foreground mb-4">{t("contact.infoTitle")}</h2>
@@ -78,7 +78,7 @@ export default function Contact() {
                       </div>
                       <div>
                         <div className="text-sm text-muted-foreground mb-1">{t(info.labelKey)}</div>
-                        <div className="font-medium text-foreground break-words">{info.value}</div>
+                        <div className="font-medium text-foreground [overflow-wrap:anywhere]">{info.value}</div>
                         {"hint" in info && <div className="mt-0.5 text-sm text-primary">{info.hint}</div>}
                       </div>
                     </div>
