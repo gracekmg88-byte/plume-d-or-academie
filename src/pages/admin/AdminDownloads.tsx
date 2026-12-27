@@ -187,7 +187,7 @@ export default function AdminDownloads() {
             Tout sélectionner ({rows.length})
           </label>
           <span className="text-sm text-muted-foreground">{selected.size} sélectionné(s)</span>
-          <div className="ml-auto flex gap-2">
+          <div className="sm:ml-auto flex flex-wrap gap-2">
             <Button size="sm" variant="outline" className="gap-1.5" disabled={!selected.size || setAllowed.isPending}
               onClick={() => setAllowed.mutate({ ids: [...selected], allow: true })}>
               <Unlock className="h-4 w-4" />Autoriser la sélection

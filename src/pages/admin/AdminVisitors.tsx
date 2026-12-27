@@ -135,7 +135,7 @@ export default function AdminVisitors() {
             <Button variant="ghost" size="sm"><ArrowLeft className="h-4 w-4 mr-2" />Dashboard</Button>
           </Link>
           <h1 className="text-xl font-bold flex items-center gap-2"><Users className="h-5 w-5 text-primary" /> Visiteurs</h1>
-          <div className="ml-auto flex items-center gap-1">
+          <div className="ml-auto flex flex-wrap items-center gap-1">
             {PERIODS.map((p) => (
               <Button key={p} size="sm" variant={days === p ? "default" : "outline"} onClick={() => setDays(p)}>{p} jours</Button>
             ))}
@@ -173,7 +173,7 @@ export default function AdminVisitors() {
               <CardContent><DailyChart daily={data.daily} /></CardContent>
             </Card>
 
-            <div className="grid gap-5 md:grid-cols-3">
+            <div className="grid gap-5 md:grid-cols-3 [&>*]:min-w-0">
               <Card>
                 <CardHeader><CardTitle className="text-base flex items-center gap-2"><Globe2 className="h-4 w-4" /> Pays</CardTitle></CardHeader>
                 <CardContent><ShareList rows={data.countries.map((c) => ({ label: countryLabel(c.country), value: c.visitors }))} /></CardContent>
@@ -192,8 +192,8 @@ export default function AdminVisitors() {
 
             <Card>
               <CardHeader><CardTitle className="text-base">Pages et livres les plus vus</CardTitle></CardHeader>
-              <CardContent className="overflow-x-auto">
-                <Table>
+              <CardContent>
+                <Table className="min-w-[22rem]">
                   <TableHeader>
                     <TableRow><TableHead>Page</TableHead><TableHead className="text-right">Vues</TableHead><TableHead className="text-right">Visiteurs</TableHead></TableRow>
                   </TableHeader>
@@ -211,10 +211,11 @@ export default function AdminVisitors() {
               </CardContent>
             </Card>
 
-            <div className="grid gap-5 lg:grid-cols-2">
+            {/* min-w-0 : sinon la carte prend la largeur du tableau, sort de l'écran et ne défile plus (téléphone). */}
+            <div className="grid gap-5 lg:grid-cols-2 [&>*]:min-w-0">
               <Card>
                 <CardHeader><CardTitle className="text-base flex items-center gap-2"><UserRound className="h-4 w-4" /> Membres venus récemment</CardTitle></CardHeader>
-                <CardContent className="overflow-x-auto">
+                <CardContent>
                   <Table>
                     <TableHeader>
                       <TableRow><TableHead>Membre</TableHead><TableHead>Dernière visite</TableHead><TableHead className="text-right">Pages</TableHead></TableRow>
@@ -238,7 +239,7 @@ export default function AdminVisitors() {
 
               <Card>
                 <CardHeader><CardTitle className="text-base">Dernières pages vues</CardTitle></CardHeader>
-                <CardContent className="overflow-x-auto">
+                <CardContent>
                   <Table>
                     <TableHeader>
                       <TableRow><TableHead>Quand</TableHead><TableHead>Qui</TableHead><TableHead>Page</TableHead></TableRow>
@@ -254,7 +255,7 @@ export default function AdminVisitors() {
                               <div className="flex items-center gap-1"><D className="h-3 w-3 shrink-0" />{r.member || `Visiteur ${r.visitor}`}</div>
                               <div className="text-muted-foreground">{countryLabel(r.country)}{r.referrer_host ? ` · via ${sourceLabel(r.referrer_host)}` : ""}</div>
                             </TableCell>
-                            <TableCell className="text-xs max-w-[16rem] truncate" title={r.path}>{pageLabel(r.path, r.title)}</TableCell>
+                            <TableCell className="text-xs min-w-[12rem]" title={r.path}>{pageLabel(r.path, r.title)}</TableCell>
                           </TableRow>
                         );
                       })}

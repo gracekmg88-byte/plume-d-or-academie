@@ -188,17 +188,17 @@ export default function AdminDashboard() {
             </div>
             <div>
               <span className="font-serif font-bold text-secondary-foreground">Administration</span>
-              <span className="text-secondary-foreground/60 text-sm ml-2">KMG Bibliothèque</span>
+              <span className="hidden sm:inline text-secondary-foreground/60 text-sm ml-2">KMG Bibliothèque</span>
             </div>
           </div>
 
-          <div className="flex items-center gap-4">
-            <Link to="/" className="text-secondary-foreground/70 hover:text-secondary-foreground text-sm">
+          <div className="flex items-center gap-2 sm:gap-4">
+            <Link to="/" className="text-secondary-foreground/70 hover:text-secondary-foreground text-sm whitespace-nowrap">
               Voir le site
             </Link>
-            <Button variant="ghost" size="sm" onClick={handleSignOut} className="text-secondary-foreground gap-2">
+            <Button variant="ghost" size="sm" onClick={handleSignOut} aria-label="Déconnexion" className="text-secondary-foreground gap-2">
               <LogOut className="h-4 w-4" />
-              Déconnexion
+              <span className="hidden sm:inline">Déconnexion</span>
             </Button>
           </div>
         </div>

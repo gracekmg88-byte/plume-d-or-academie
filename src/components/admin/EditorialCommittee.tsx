@@ -152,7 +152,7 @@ export function CommitteeMembersCard() {
 
   return (
     <Card>
-      <CardHeader className="flex flex-row items-center justify-between gap-3 space-y-0">
+      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 space-y-0">
         <CardTitle className="text-base flex items-center gap-2"><Users className="h-5 w-5 text-primary" /> Comité d'encadrement scientifique et éditorial</CardTitle>
         <Button size="sm" onClick={() => openForm(null)}><Plus className="h-4 w-4 mr-1" /> Ajouter un membre</Button>
       </CardHeader>
